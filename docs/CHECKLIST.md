@@ -3,7 +3,7 @@
 Status key: [x] done, [~] in progress, [ ] open, [M] only Manu can do.
 
 ## Eligibility and rules
-- [M] Join the hackathon on Devpost (accepts the official rules)
+- [x] Joined the hackathon on Devpost 2026-11-28 (solo; screenshot docs/research/devpost-joined.png)
 - [x] Forge app integrating Jira + Confluence (+ Rovo), new work after Oct 27 2026 (repo started 2026-11-28)
 - [x] Materials in English
 - [x] No third-party trademarks or copyrighted music in video (use royalty-free or none)

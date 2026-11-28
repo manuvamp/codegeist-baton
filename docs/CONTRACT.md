@@ -80,3 +80,10 @@ React + Vite + TypeScript app, built to `static/app/dist`. Talks to the backend 
 
 ## Builder C: Forge layer (`manifest.yml`, `src/index.ts`, `src/forge/**`, `prompts/**`, `skills/**`, `test/forge/**`)
 Resolvers, Rovo actions, triggers, KVS store adapter (`src/forge/kvsStore.ts` implementing `Store`, `list` via `kvs.query().where('key', WhereConditions.beginsWith(prefix)).limit(100)` with `nextCursor`), REST clients, demo data. Demo resolvers (`src/forge/service.ts`): `loadDemoData({ projectKey, spaceId? })` -> `{ created, colleagues, steps }`; `removeDemoData()` -> `{ removed, remaining, steps, message? }`; `simulateWhileAway({ id })` -> `{ steps, ok, failed, message }` where `DemoStep = { step: string; ok: boolean; key?: string; error?: string }` (owner only, active handover, demo issues only; see DESIGN "Demo data"). Calls only the exports above from `src/core`.
+
+## Added during the live test (2026-11-28)
+- `cover.ts`: `looksLikeBot(displayName): boolean` (seeded service accounts with accountType `atlassian`; used by `jira.assignableUsers` and `jira.searchUsers`).
+- `recap.ts`: `mainCover(h): Person | undefined` (fills `Recap.cover`), `isPassEcho(entry, h, passedMs): boolean` (drops the owner's own pass from the recap).
+- `ledger.ts`: `demoActor(actor, text)` (names the colleague of a "Demo: (on behalf of X)" comment as "X (demo)").
+- Types: `Recap.cover?`, `IssueBrief.today?`, `ItemFacts.labels?`.
+- `service.ts`: `takeBackPlanFor(h)`, `ledgerFor(deps, h, caller)`.

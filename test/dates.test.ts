@@ -58,3 +58,9 @@ describe('helpers', () => {
     expect(daysBetween('2027-01-04', '2026-12-23')).toBe(-12);
   });
 });
+
+describe('formatRange on one day', () => {
+  it('says the day once', () => {
+    expect(formatRange('2026-11-28', '2026-11-28', '2026-11-28')).toBe('Nov 28');
+  });
+});

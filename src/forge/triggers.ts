@@ -25,7 +25,9 @@ export async function handleIssueEvent(event: JiraEvent, deps: Deps = defaultDep
 /** Forge trigger handler (manifest: trigger baton-issue-events -> function on-issue-event). */
 export async function onIssueEvent(event: JiraEvent, _context?: unknown): Promise<void> {
   try {
-    await handleIssueEvent(event);
+    const n = await handleIssueEvent(event);
+    // One line per event so `forge logs` shows what reached the ledger (no content, just ids).
+    console.log(`Baton ledger: ${event?.eventType ?? '?'} ${event?.issue?.key ?? '?'} self=${!!event?.selfGenerated} entries=${n}`);
   } catch (e) {
     // Never throw from a trigger: log and move on (the recap re-reads history from REST anyway).
     console.error('Baton ledger: could not record event', event?.eventType, event?.issue?.key, e instanceof Error ? e.message : e);

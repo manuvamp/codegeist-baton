@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Handover, ItemPatch, Person, Reason, RiskLevel, WorkItem } from '../../../../src/core/types';
 import { api, openRovo, readableError, rovoEnabled, type AppContext, type Space } from '../api';
-import { addDays, firstName, fmtRange, numWord, plural, REASON_LABEL } from '../format';
+import { addDays, firstName, fmtRange, joinNames, numWord, plural, REASON_LABEL } from '../format';
 import { storageToSafeHtml } from '../storage';
 import { Banner, BatonMark, Button, Icon, Modal, Segmented, Spinner, Toast, UserSearch } from '../ui';
 import { ItemCard } from './ItemCard';
@@ -360,8 +360,7 @@ function PassModal({ h, onClose, onPassed, onChange }: { h: Handover; onClose: (
     setBusy(true);
     setError(undefined);
     try {
-      if (spaceId && spaceId !== h.spaceId) onChange(await api.updateHandover(h.id, { spaceId }));
-      onPassed(await api.pass(h.id));
+      onPassed(await api.pass(h.id, spaceId && spaceId !== h.spaceId ? spaceId : undefined));
     } catch (e) {
       setError(readableError(e));
       setBusy(false);
@@ -411,7 +410,7 @@ function PassModal({ h, onClose, onPassed, onChange }: { h: Handover; onClose: (
 function coverMentionLine(h: Handover) {
   const covers = uniqCovers(h.items.filter((i) => i.include && i.kind !== 'approval'));
   if (!covers.length) return '';
-  const names = covers.map((c) => c.displayName.split(' ')[0]).join(' and ');
+  const names = joinNames(covers.map((c) => (c.displayName ?? '').split(' ')[0]));
   return `${names} ${covers.length === 1 ? 'is' : 'are'} mentioned once at the top of the page. Issue comments name the cover in plain text, so nobody gets a notification per issue.`;
 }
 

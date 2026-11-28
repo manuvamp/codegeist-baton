@@ -106,14 +106,37 @@ const sortLines = (xs: Ranked[]): RecapLine[] =>
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
+const PASS_ECHO_MS = 15 * 60 * 1000;
+
+/**
+ * The owner's own pass shows up in the issue history (assignment to the cover, the handover comment).
+ * It is not news, so the recap leaves it out. Other changes by the owner right after the pass (closing
+ * an issue, taking one back) stay.
+ */
+export function isPassEcho(e: LedgerEntry, h: Handover, passedMs: number): boolean {
+  if (e.actor?.accountId !== h.owner.accountId) return false;
+  const t = ts(e.at);
+  if (t < passedMs - 60_000 || t > passedMs + PASS_ECHO_MS) return false;
+  if (e.type === 'commented') return /^Handed over by Baton\b/.test(e.excerpt ?? '');
+  if (e.type === 'assignee_changed') {
+    const item = h.items.find((i) => i.kind === 'issue' && i.key === e.issueKey);
+    return !!item?.cover && !!e.toId && e.toId === item.cover.accountId;
+  }
+  return false;
+}
+
 export function buildRecap(input: RecapInput): Recap {
   const { handover: h, today, siteUrl } = input;
   const owner = h.owner;
   const ownerId = owner.accountId;
   const passedAt = h.passedAt ?? `${h.start}T00:00:00.000Z`;
   const sinceMs = ts(passedAt);
-  const end = h.end && h.end <= today ? h.end : today;
-  const period = { start: h.start, end };
+  // Back early (even before the leave started, as in a demo): the period runs from the pass to today.
+  const passDay = passedAt.slice(0, 10);
+  const start = today < h.start && passDay < h.start ? passDay : h.start;
+  const end0 = h.end && h.end <= today ? h.end : today;
+  const end = end0 < start ? start : end0;
+  const period = { start, end };
 
   const currentByKey = new Map(input.current.map((i) => [i.key, i]));
   const hForHistory: Handover = { ...h, passedAt };
@@ -121,7 +144,9 @@ export function buildRecap(input: RecapInput): Recap {
   const all = dedupeEntries([
     ...input.ledger.filter((e) => e.handoverId === h.id || !e.handoverId),
     ...input.current.flatMap((i) => historyToEntries(i, hForHistory)),
-  ]).filter((e) => ts(e.at) >= sinceMs);
+  ])
+    .filter((e) => ts(e.at) >= sinceMs)
+    .filter((e) => !isPassEcho(e, h, sinceMs));
   for (const e of all) {
     const xs = entriesByKey.get(e.issueKey) ?? [];
     xs.push(e);
@@ -296,5 +321,22 @@ export function buildRecap(input: RecapInput): Recap {
     stillWithCover: sortLines(still),
     quiet: sortLines(quiet),
     generatedAt: input.now,
+    ...(mainCover(h) ? { cover: mainCover(h) } : {}),
   };
+}
+
+/** The person covering most included items; ties and no covers fall back to the default cover. */
+export function mainCover(h: Handover): Person | undefined {
+  const counts = new Map<string, { p: Person; n: number }>();
+  for (const i of h.items) {
+    if (!i.include || i.kind === 'approval' || !i.cover || i.cover.accountId === h.owner.accountId) continue;
+    const c = counts.get(i.cover.accountId) ?? { p: i.cover, n: 0 };
+    c.n++;
+    counts.set(i.cover.accountId, c);
+  }
+  let best: { p: Person; n: number } | undefined;
+  for (const c of counts.values()) {
+    if (!best || c.n > best.n || (c.n === best.n && c.p.accountId === h.defaultCover?.accountId)) best = c;
+  }
+  return best?.p ?? h.defaultCover;
 }

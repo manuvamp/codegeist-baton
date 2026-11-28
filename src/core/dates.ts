@@ -46,5 +46,6 @@ export const fmtDate = formatDate;
 
 /** "Dec 23 to Jan 4" | "from Dec 23" */
 export function formatRange(start: ISODate, end: ISODate | undefined, today?: ISODate): string {
+  if (end && dateOnly(end) === dateOnly(start)) return formatDate(start, today); // a same-day period: "Nov 28"
   return end ? `${formatDate(start, today)} to ${formatDate(end, today)}` : `from ${formatDate(start, today)}`;
 }

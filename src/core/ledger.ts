@@ -27,6 +27,7 @@ export function knownPeople(h: Handover): Map<string, Person> {
 
 export function userToPerson(u: JiraUser | null | undefined): Person | undefined {
   if (!u?.accountId) return undefined;
+  if (typeof u.displayName !== 'string') u = { ...u, displayName: '' };
   const avatarUrl = u.avatarUrls?.['48x48'] ?? Object.values(u.avatarUrls ?? {})[0];
   return avatarUrl ? { accountId: u.accountId, displayName: u.displayName, avatarUrl } : { accountId: u.accountId, displayName: u.displayName };
 }
@@ -100,13 +101,26 @@ function mapChangeItems(items: JiraChangeItem[], ctx: MapCtx): LedgerEntry[] {
   return out;
 }
 
+const DEMO_ON_BEHALF = /^Demo: \(on behalf of ([^)]{1,100})\)/;
+
+/**
+ * Baton's demo comments are posted by the app "on behalf of" a seeded colleague. Name that colleague,
+ * marked "(demo)", so the recap reads "Ryan Lee (demo) asked you" instead of "Baton asked you".
+ * The accountId stays the app's, so de-duplication against other copies still works.
+ */
+export function demoActor(actor: Person | undefined, text: string | undefined): Person | undefined {
+  const m = text ? DEMO_ON_BEHALF.exec(text.trim()) : null;
+  if (!m || !actor) return actor;
+  return { ...actor, displayName: `${m[1].trim()} (demo)` };
+}
+
 function commentEntry(
   ctx: MapCtx,
   body: Parameters<typeof adfToText>[0],
   ownerId: string,
 ): LedgerEntry {
-  const e = base(ctx, 'commented');
   const text = adfToText(body);
+  const e = base({ ...ctx, actor: demoActor(ctx.actor, text) }, 'commented');
   if (text) e.excerpt = excerpt(text, 300);
   e.mentionsOwner = adfMentions(body).includes(ownerId);
   return e;
@@ -135,7 +149,9 @@ export function eventToEntries(event: JiraEvent, handover: Handover): LedgerEntr
 
   const out: LedgerEntry[] = [];
   if (event.eventType === 'avi:jira:commented:issue' && event.comment) {
-    const author = userToPerson(event.comment.author) ?? actor;
+    // Product events carry only the comment author's accountId (no displayName): name them from the handover.
+    const ca = event.comment.author;
+    const author = ca?.accountId ? resolvePerson(ca.accountId, ca.displayName, people) : actor;
     out.push(commentEntry({ ...ctx, actor: author, at: event.comment.created ?? at }, event.comment.body, handover.owner.accountId));
     return out;
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dedupeEntries, eventToEntries, historyToEntries } from '../src/core/ledger';
+import { dedupeEntries, demoActor, eventToEntries, historyToEntries } from '../src/core/ledger';
 import type { JiraEvent } from '../src/core/raw';
 import type { LedgerEntry } from '../src/core/types';
 import { adf, arjun, comment, history, issue, ju, lee, manu, men, priya, sam, scenarioHandover, txt } from './fixtures/recap/scenario';
@@ -169,5 +169,26 @@ describe('dedupeEntries', () => {
       e({ at: '2026-12-27T10:00:00.000Z' }),
     ]);
     expect(out.map((x) => x.type)).toEqual(['status_changed', 'commented']);
+  });
+});
+
+describe('demoActor', () => {
+  it('names the colleague of a Baton demo comment, keeping the account id', () => {
+    const app = { accountId: 'app-1', displayName: 'Baton' };
+    expect(demoActor(app, 'Demo: (on behalf of Ryan Lee) Agreed: 3 retries.')).toEqual({ accountId: 'app-1', displayName: 'Ryan Lee (demo)' });
+    expect(demoActor(app, 'Agreed: 3 retries.')).toBe(app);
+  });
+});
+
+describe('comment events without author names', () => {
+  it('names a comment author known to the handover when the event carries only the accountId', () => {
+    const ev: JiraEvent = { eventType: 'avi:jira:commented:issue', issue: { id: '12', key: 'PAY-12' }, atlassianId: 'u-manu', comment: { id: 'c9', author: { accountId: 'u-manu' } as any, body: 'Checklist owner confirmed.' } };
+    const [e] = eventToEntries(ev, h);
+    expect(e.actor).toEqual({ accountId: 'u-manu', displayName: 'Manu Parasuraman' });
+  });
+  it('an unknown author gets an empty name, never undefined', () => {
+    const ev: JiraEvent = { eventType: 'avi:jira:commented:issue', issue: { id: '12', key: 'PAY-12' }, comment: { id: 'c10', author: { accountId: 'u-x' } as any, body: 'Hi' } };
+    const [e] = eventToEntries(ev, h);
+    expect(e.actor?.displayName).toBe('');
   });
 });

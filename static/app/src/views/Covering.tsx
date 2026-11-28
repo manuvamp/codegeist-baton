@@ -4,6 +4,7 @@ import { api, openRovo, readableError, type AppContext } from '../api';
 import { addDays, firstName, fmtDate, numWord, plural } from '../format';
 import { Avatar, Banner, BatonMark, Button, Icon, RiskChip, SourceMarker, StatusLozenge, Toast } from '../ui';
 import { LedgerList } from './Ledger';
+import { SimulateDemo } from './SimulateDemo';
 
 export function CoveringTab({ ctx, onDemo }: { ctx: AppContext; onDemo: () => void }) {
   const [error, setError] = useState<string>();
@@ -25,6 +26,7 @@ export function CoveringTab({ ctx, onDemo }: { ctx: AppContext; onDemo: () => vo
         <h3>You are not covering anyone right now</h3>
         <p>When a teammate passes you the baton, their work shows up here: the state of play for each item and everything that has happened since. You get one mention on their handover page, not one per issue.</p>
         <Button onClick={onDemo}>Load demo data to try Baton</Button>
+        <SimulateDemo h={ctx.active} />
       </div>
     );
   }
@@ -34,6 +36,7 @@ export function CoveringTab({ ctx, onDemo }: { ctx: AppContext; onDemo: () => vo
       <p className="lede">Work your teammates handed to you, with what has happened since they left.</p>
       {error && <Banner onDismiss={() => setError(undefined)}>{error}</Banner>}
       {ctx.covering.map((h) => <CoverBlock key={h.id} h={h} ctx={ctx} onAsk={ask} />)}
+      <SimulateDemo h={ctx.active} />
       {toast && <Toast onDone={() => setToast(undefined)}><Icon.spark /> {toast}</Toast>}
     </>
   );

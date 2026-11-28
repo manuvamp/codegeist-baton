@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { Handover, PassResult, Recap, RecapLine, TakeBackPlan } from '../../../../src/core/types';
 import { api, openRovo, readableError, type AppContext } from '../api';
-import { firstName, fmtDate, fmtRange, plural } from '../format';
+import { firstName, fmtDate, fmtRange, joinNames, plural } from '../format';
 import { Avatar, Banner, BatonMark, Button, Icon, Modal, Spinner, Toast } from '../ui';
+import { SimulateDemo } from './SimulateDemo';
 
 export function WelcomeBackTab({ ctx, onReturned }: { ctx: AppContext; onReturned: (h: Handover) => void }) {
   const h = ctx.active;
@@ -61,11 +62,17 @@ export function WelcomeBackTab({ ctx, onReturned }: { ctx: AppContext; onReturne
           </div>
           <Button kind="primary" size="lg" onClick={load} loading={loading}>{loading ? 'Reading what happened…' : "I'm back"}</Button>
         </div>
+        <SimulateDemo h={h} />
       </>
     );
   }
 
-  return <Letter recap={recap} h={h} ctx={ctx} onTakenBack={(r) => { setDone(r); onReturned(r.handover); }} />;
+  return (
+    <>
+      <Letter recap={recap} h={h} ctx={ctx} onTakenBack={(r) => { setDone(r); onReturned(r.handover); }} />
+      <SimulateDemo h={h} onDone={() => void load()} />
+    </>
+  );
 }
 
 const SECTIONS: { key: keyof Pick<Recap, 'waitingOnYou' | 'cameBack' | 'decided' | 'closed' | 'stillWithCover' | 'quiet'>; title: (cover: string) => string; urgent?: boolean; compact?: boolean }[] = [
@@ -81,7 +88,9 @@ function Letter({ recap, h, ctx, onTakenBack }: { recap: Recap; h: Handover; ctx
   const [error, setError] = useState<string>();
   const [toast, setToast] = useState<string>();
   const [showTake, setShowTake] = useState(false);
-  const cover = firstName(h.defaultCover);
+  const coverIds = new Set(h.items.filter((i) => i.include && i.kind !== 'approval' && i.cover).map((i) => i.cover!.accountId));
+  // One cover: "Still with Ryan". Several: the lines name who has each item.
+  const cover = coverIds.size > 1 ? 'your covers' : firstName(recap.cover ?? h.defaultCover);
   const catchUp = async () => {
     setError(undefined);
     try {
@@ -103,7 +112,7 @@ function Letter({ recap, h, ctx, onTakenBack }: { recap: Recap; h: Handover; ctx
         </div>
         <h2 id="wb-title">Welcome back, {firstName(recap.owner)}.</h2>
         <p className="headline">
-          {cap(headline.replace(/\.$/, ''))}. {cover} had your back; here is what happened, most important first.
+          {cap(headline.replace(/\.$/, ''))}. {coverIds.size > 1 ? 'Your covers' : cover} had your back; here is what happened, most important first.
         </p>
         <nav className="tally" aria-label="Sections">
           {SECTIONS.map((s) => recap[s.key].length > 0 && (
@@ -170,7 +179,7 @@ function TakeBackModal({ h, onClose, onDone }: { h: Handover; onClose: () => voi
   useEffect(() => { void api.takeBackPlan(h).then(setPlan); }, [h]);
   const back = plan?.steps.filter((s) => s.action === 'reassign_to_owner') ?? [];
   const alone = plan?.steps.filter((s) => s.action === 'leave_alone') ?? [];
-  const cover = firstName(h.defaultCover);
+  const cover = coverNames(h, back.map((s) => s.itemId));
   const go = async () => {
     setBusy(true);
     setError(undefined);
@@ -195,7 +204,7 @@ function TakeBackModal({ h, onClose, onDone }: { h: Handover; onClose: () => voi
         <>
           <p style={{ marginTop: 0 }}>Baton will reassign these to you and leave {cover} a short thank-you comment on each:</p>
           <ul className="plan">
-            {back.length === 0 && <li className="notice">Nothing is still assigned to {cover} by Baton.</li>}
+            {back.length === 0 && <li className="notice">Nothing is still assigned to your cover by Baton.</li>}
             {back.map((s) => (
               <li key={s.itemId}>
                 <span className="ic"><Icon.back /></span>
@@ -239,7 +248,7 @@ function TakenBack({ res, today }: { res: { handover: Handover; results: PassRes
       </div>
       <div className="eyebrow" style={{ marginBottom: 6 }}>Handover returned · {fmtDate(h.returnedAt ?? today, today)}</div>
       <h2>Your work is back with you.</h2>
-      <p>{plural(back.size, 'issue')} reassigned to you, and {firstName(h.defaultCover)} was thanked on each. Everything someone else moved on was left alone.</p>
+      <p>{plural(back.size, 'issue')} reassigned to you, and {coverNames(h, [...back])} {back.size ? 'got a thank-you on each' : 'had nothing to hand back'}. Everything someone else moved on was left alone.</p>
       {failed.length > 0 && <div style={{ marginTop: 16 }}><Banner kind="warning">{plural(failed.length, 'step')} did not go through: {failed.map((f) => f.error).filter(Boolean).join(' ')}</Banner></div>}
       <ul className="results" style={{ marginTop: 20 }}>
         {h.items.filter((i) => back.has(i.id)).map((i) => (
@@ -253,6 +262,13 @@ function TakenBack({ res, today }: { res: { handover: Handover; results: PassRes
       {h.page && <a className="page-link" href={h.page.url} target="_blank" rel="noreferrer"><span className="doc"><Icon.doc /></span><span style={{ flex: 1 }}><span className="t">{h.page.title}</span><div className="muted small">Marked as returned</div></span><Icon.arrow /></a>}
     </div>
   );
+}
+
+/** First names of the covers of these items: "Ryan", "Max and Ryan". */
+function coverNames(h: Handover, itemIds: string[]): string {
+  const ids = new Set(itemIds);
+  const names = [...new Set(h.items.filter((i) => ids.has(i.id) && i.cover).map((i) => firstName(i.cover)))];
+  return names.length ? joinNames(names) : firstName(h.defaultCover);
 }
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

@@ -6,6 +6,7 @@ import type { Person } from '../core/types';
 import type { AdfNode, JiraIssue, JiraUser } from '../core/raw';
 import type { AdfDoc } from '../core/adf';
 import { call, type Actor } from './http';
+import { looksLikeBot } from '../core/cover';
 
 export const ISSUE_FIELDS = [
   'summary',
@@ -69,8 +70,8 @@ export async function getIssues(actor: Actor, keys: string[], opts: { fields?: s
   return out;
 }
 
-export async function addComment(actor: Actor, key: string, body: AdfDoc | AdfNode): Promise<{ id: string }> {
-  return call<{ id: string }>(actor, 'jira', route`/rest/api/3/issue/${key}/comment`, `Commenting on ${key}`, { method: 'POST', body: { body } });
+export async function addComment(actor: Actor, key: string, body: AdfDoc | AdfNode): Promise<{ id: string; created?: string; author?: JiraUser }> {
+  return call<{ id: string; created?: string; author?: JiraUser }>(actor, 'jira', route`/rest/api/3/issue/${key}/comment`, `Commenting on ${key}`, { method: 'POST', body: { body } });
 }
 
 export async function assignIssue(actor: Actor, key: string, accountId: string | null): Promise<void> {
@@ -108,7 +109,7 @@ export async function deleteIssueProperty(actor: Actor, key: string, propertyKey
 export async function searchUsers(actor: Actor, query: string, max = 10): Promise<Person[]> {
   const users = await call<JiraUser[]>(actor, 'jira', route`/rest/api/3/user/search?query=${query}&maxResults=${50}`, 'Searching people');
   return (users ?? [])
-    .filter((u) => (u.accountType ?? 'atlassian') === 'atlassian' && u.active !== false)
+    .filter((u) => (u.accountType ?? 'atlassian') === 'atlassian' && u.active !== false && !looksLikeBot(u.displayName))
     .slice(0, max)
     .map((u) => jiraPerson(u)!)
     .filter(Boolean);
@@ -118,7 +119,7 @@ export async function searchUsers(actor: Actor, query: string, max = 10): Promis
 export async function assignableUsers(actor: Actor, projectKey: string, max = 20): Promise<Person[]> {
   const users = await call<JiraUser[]>(actor, 'jira', route`/rest/api/3/user/assignable/search?project=${projectKey}&maxResults=${50}`, `Listing people in ${projectKey}`);
   return (users ?? [])
-    .filter((u) => (u.accountType ?? 'atlassian') === 'atlassian' && u.active !== false)
+    .filter((u) => (u.accountType ?? 'atlassian') === 'atlassian' && u.active !== false && !looksLikeBot(u.displayName))
     .slice(0, max)
     .map((u) => jiraPerson(u)!)
     .filter(Boolean);
@@ -198,7 +199,9 @@ export async function createIssue(actor: Actor, fields: Record<string, unknown>)
 export async function linkBlocks(actor: Actor, outwardKey: string, inwardKey: string): Promise<void> {
   await call(actor, 'jira', route`/rest/api/3/issueLink`, `Linking ${outwardKey} to ${inwardKey}`, {
     method: 'POST',
-    body: { type: { name: 'Blocks' }, outwardIssue: { key: outwardKey }, inwardIssue: { key: inwardKey } },
+    // Jira's POST /issueLink is inverted for Blocks: the issue in inwardIssue ends up "blocks" the one in
+    // outwardIssue (verified live 2026-11-28: outward=MP-8, inward=MP-9 gave "MP-9 blocks MP-8").
+    body: { type: { name: 'Blocks' }, inwardIssue: { key: outwardKey }, outwardIssue: { key: inwardKey } },
   });
 }
 

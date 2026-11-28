@@ -296,7 +296,7 @@ export async function handle(name: string, p: Record<string, unknown>): Promise<
     }
     case 'recap':
       await wait(1500);
-      return clone(buildRecap(must(p.id)));
+      return clone({ ...buildRecap(must(p.id)), cover: must(p.id).defaultCover ?? PRIYA });
     case 'takeBackPlan':
       await wait(400);
       return clone(takeBackPlan(must(p.id)));
@@ -328,6 +328,7 @@ export async function handle(name: string, p: Record<string, unknown>): Promise<
             handover: { id: h.id, owner: h.owner, start: h.start, end: h.end, status: h.status, passedAt: h.passedAt, page: h.page },
             item: it,
             ledger: (state.ledgers[h.id] ?? []).filter((e) => e.issueKey === key),
+            today: TODAY,
           };
           return clone(brief);
         }
@@ -344,6 +345,27 @@ export async function handle(name: string, p: Record<string, unknown>): Promise<
       await wait(1500);
       state.demoLoaded = false;
       return { removed: 9 };
+    case 'simulateWhileAway': {
+      await wait(1800);
+      const h = must(p.id);
+      if (h.status !== 'active') throw new Error('Pass the handover first, then Baton can simulate the time away.');
+      const demo = h.items.filter((i) => i.kind === 'issue' && i.include && (i.facts.labels ?? []).includes('baton-demo'));
+      if (!demo.length) throw new Error('None of the handed-over issues are Baton demo issues. Load the demo data, hand those issues over, then try again.');
+      const now = new Date().toISOString();
+      const k = demo[0]!.key!;
+      (state.ledgers[h.id] ??= []).push(
+        { handoverId: h.id, issueKey: k, type: 'commented', at: now, actor: PRIYA, excerpt: "Demo: (on behalf of Priya) Agreed: we'll go with the 3-retry limit." },
+        { handoverId: h.id, issueKey: k, type: 'resolved', at: now, actor: MANU, from: 'In Progress', to: 'Done' },
+      );
+      const steps = [
+        { step: 'Decision comment', ok: true, key: k },
+        { step: 'Question to you', ok: true, key: k },
+        { step: 'Progress comment', ok: true, key: k },
+        { step: 'Move to Done', ok: true, key: k },
+        { step: 'Reassign back to you', ok: true, key: k },
+      ];
+      return { steps, ok: steps.length, failed: 0, message: `Simulated ${steps.length} changes. Jira events reach the ledger within about 3 minutes; the Welcome back recap reads Jira directly, so it shows them now.` };
+    }
     case 'discardDraft':
       await wait(300);
       if (state.draftId === p.id) state.draftId = undefined;

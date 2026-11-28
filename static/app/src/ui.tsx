@@ -59,7 +59,7 @@ export function Banner({ kind = 'error', children, onDismiss, action }: { kind?:
       <div className="banner-body">{children}</div>
       {action}
       {onDismiss && (
-        <button className="btn subtle sm" onClick={onDismiss} aria-label="Dismiss">
+        <button type="button" className="btn subtle sm" onClick={onDismiss} aria-label="Dismiss">
           <Icon.x />
         </button>
       )}
@@ -164,7 +164,7 @@ export function Modal({ title, onClose, children, footer, wide, icon }: { title:
         <div className="modal-head">
           {icon}
           <h2 id={titleId}>{title}</h2>
-          <button className="btn subtle sm" onClick={onClose} aria-label="Close"><Icon.x /></button>
+          <button type="button" className="btn subtle sm" onClick={onClose} aria-label="Close"><Icon.x /></button>
         </div>
         <div className="modal-body">{children}</div>
         {footer && <div className="modal-foot">{footer}</div>}
@@ -234,7 +234,7 @@ export function UserSearch({ id, value, onChange, placeholder }: { id: string; v
           {error && <div className="opt r">{error}</div>}
           {!loading && !error && results.length === 0 && <div className="opt r">No one matches “{q}”.</div>}
           {!loading && results.map((p) => (
-            <button key={p.accountId} className="opt" role="option" aria-selected={false} onClick={() => { onChange(p); setOpen(false); setQ(''); }}>
+            <button type="button" key={p.accountId} className="opt" role="option" aria-selected={false} onClick={() => { onChange(p); setOpen(false); setQ(''); }}>
               <Avatar person={p} size={24} /> <span className="n">{p.displayName}</span>
             </button>
           ))}
@@ -265,7 +265,7 @@ export function CoverPicker({ value, candidates, onChange, disabled, itemLabel }
   const why = current?.reasons[0] ?? (value ? 'Picked by you' : 'No cover yet');
   return (
     <div className="picker" ref={wrap} onKeyDown={(e) => { if (e.key === 'Escape') { close(); } }}>
-      <button className="picker-btn" onClick={() => setOpen(!open)} disabled={disabled} aria-haspopup="listbox" aria-expanded={open} aria-label={`Cover for ${itemLabel}: ${value?.displayName ?? 'none'}. ${why}. Change cover`}>
+      <button type="button" className="picker-btn" onClick={() => setOpen(!open)} disabled={disabled} aria-haspopup="listbox" aria-expanded={open} aria-label={`Cover for ${itemLabel}: ${value?.displayName ?? 'none'}. ${why}. Change cover`}>
         <Avatar person={value} size={24} />
         <span style={{ display: 'grid', minWidth: 0 }}>
           <span className="who">{value?.displayName ?? 'Pick a cover'}</span>
@@ -276,7 +276,7 @@ export function CoverPicker({ value, candidates, onChange, disabled, itemLabel }
       {open && (
         <div className="popover" role="listbox" aria-label="Suggested covers">
           {candidates.map((c) => (
-            <button key={c.person.accountId} className="opt" role="option" aria-selected={c.person.accountId === value?.accountId} autoFocus={c.person.accountId === value?.accountId} onClick={() => { onChange(c.person); close(); }}>
+            <button type="button" key={c.person.accountId} className="opt" role="option" aria-selected={c.person.accountId === value?.accountId} autoFocus={c.person.accountId === value?.accountId} onClick={() => { onChange(c.person); close(); }}>
               <Avatar person={c.person} size={28} />
               <span>
                 <span className="n">{c.person.displayName}</span>
@@ -286,13 +286,13 @@ export function CoverPicker({ value, candidates, onChange, disabled, itemLabel }
           ))}
           <div className="divider" />
           {!searching ? (
-            <button className="opt" onClick={() => setSearching(true)}><span className="r" style={{ paddingLeft: 4 }}>Someone else…</span></button>
+            <button type="button" className="opt" onClick={() => setSearching(true)}><span className="r" style={{ paddingLeft: 4 }}>Someone else…</span></button>
           ) : (
             <div className="search">
               <label className="sr-only" htmlFor="cover-search">Search people</label>
               <input id="cover-search" className="input" autoFocus placeholder="Search people" value={q} onChange={(e) => setQ(e.target.value)} />
               {loading ? <div className="opt"><Spinner /></div> : results.slice(0, 5).map((p) => (
-                <button key={p.accountId} className="opt" role="option" aria-selected={false} onClick={() => { onChange(p); close(); }}>
+                <button type="button" key={p.accountId} className="opt" role="option" aria-selected={false} onClick={() => { onChange(p); close(); }}>
                   <Avatar person={p} size={24} /> <span className="n">{p.displayName}</span>
                 </button>
               ))}

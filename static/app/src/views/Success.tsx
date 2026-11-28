@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Handover, PassResult, Person } from '../../../../src/core/types';
 import { api, readableError } from '../api';
-import { firstName, fmtDate, fmtRange, plural } from '../format';
+import { firstName, fmtDate, fmtRange, joinNames, plural } from '../format';
 import { Avatar, Banner, BatonMark, Button, Icon } from '../ui';
 
 const ACTION_LABEL: Record<PassResult['action'], string> = {
@@ -70,7 +70,7 @@ export function SuccessView({ h, today, onChange }: { h: Handover; today: string
           {failed.length ? 'Baton passed, with ' + plural(failed.length, 'step') + ' to retry.' : `Baton passed to ${firstName(main)}${others.length ? ` and ${plural(others.length, 'other')}` : ''}.`}
         </h2>
         <p>
-          {firstName(main)} was mentioned once on the handover page and has the state of play on every item.
+          {others.length ? joinNames([main, ...others].map((p) => firstName(p))) + ' were' : firstName(main) + ' was'} mentioned once on the handover page, and every item has its state of play.
           Baton keeps a ledger of what happens while you are away and catches you up when you are back{h.end ? ` on ${fmtDate(h.end, today)}` : ''}.
         </p>
         {h.page && (

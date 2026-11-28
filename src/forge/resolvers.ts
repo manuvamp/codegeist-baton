@@ -14,6 +14,8 @@ import {
   defaultDeps,
   gatherHandover,
   issueBriefFor,
+  ledgerFor,
+  takeBackPlanFor,
   loadDemoData,
   loadOwned,
   loadReadable,
@@ -119,8 +121,16 @@ export function createHandlers(deps: Deps = defaultDeps()): Record<string, Handl
       return renderHandoverPage(h, { today: todayUTC(deps.clock()), siteUrl: await siteUrlFor(caller) });
     },
 
-    async pass(payload: { id: string }, caller) {
-      const h = await loadOwned(deps, payload?.id, caller);
+    async pass(payload: { id: string; spaceId?: string }, caller) {
+      let h = await loadOwned(deps, payload?.id, caller);
+      if (payload?.spaceId !== undefined && payload.spaceId !== null && payload.spaceId !== '') {
+        if (h.status !== 'draft') throw new Error('This handover has been passed already.');
+        if (!/^\d{1,20}$/.test(String(payload.spaceId))) throw new Error('That Confluence space is not valid.');
+        if (!h.page) {
+          h = { ...h, spaceId: String(payload.spaceId) };
+          await deps.repo.saveHandover(h);
+        }
+      }
       return runPass(deps, h, await siteUrlFor(caller));
     },
 
@@ -133,6 +143,16 @@ export function createHandlers(deps: Deps = defaultDeps()): Record<string, Handl
     async recap(payload: { id: string }, caller) {
       const h = await loadOwned(deps, payload?.id, caller);
       return computeRecap(deps, h, await siteUrlFor(caller));
+    },
+
+    async takeBackPlan(payload: { id: string }, caller) {
+      const h = await loadOwned(deps, payload?.id, caller);
+      return takeBackPlanFor(h);
+    },
+
+    async getLedger(payload: { id: string }, caller) {
+      const h = await loadReadable(deps, payload?.id, caller);
+      return ledgerFor(deps, h, caller);
     },
 
     async takeBack(payload: { id: string; itemIds?: string[] }, caller) {

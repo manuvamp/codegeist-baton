@@ -163,5 +163,9 @@
       }
     }
   ],
-  "generatedAt": "2027-01-04T08:00:00.000Z"
+  "generatedAt": "2027-01-04T08:00:00.000Z",
+  "cover": {
+    "accountId": "u-priya",
+    "displayName": "Priya Sharma"
+  }
 }

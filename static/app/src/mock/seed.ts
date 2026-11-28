@@ -90,7 +90,7 @@ export function seedItems(defaultCover: Person = PRIYA): WorkItem[] {
       title: 'Checkout fails for saved cards on Safari',
       sources: ['jira_assigned'],
       facts: {
-        status: 'In Progress', statusCategory: 'indeterminate', priority: 'Highest', dueDate: '2026-12-16', issueType: 'Bug', projectKey: 'SHOP',
+        status: 'In Progress', statusCategory: 'indeterminate', priority: 'Highest', dueDate: '2026-12-16', issueType: 'Bug', projectKey: 'SHOP', labels: ['baton-demo'],
         assignee: MANU, reporter: ARJUN, updated: '2026-12-17T16:10:00Z',
         lastActivity: { by: ARJUN, at: '2026-12-17T16:10:00Z', what: 'commented' },
         lastQuestion: { by: ARJUN, at: '2026-12-17T16:10:00Z', excerpt: 'Can we ship the fix behind a flag for 4.12, or do you want it in a hotfix?' },

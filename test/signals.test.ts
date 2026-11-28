@@ -29,6 +29,14 @@ describe('toPerson', () => {
 });
 
 describe('isWaitingOnOwner', () => {
+  it('names the colleague of a Baton demo comment (posted by the app), marked (demo)', () => {
+    const app = { accountId: 'app-1', displayName: 'Baton', accountType: 'app' };
+    const i = issue('A-1', {}, [comment(app as any, '2026-12-14T10:15:00.000Z', adf('Demo: (on behalf of Ryan Lee) ', manu, ' can you confirm?'))]);
+    const r = isWaitingOnOwner(i, OWNER);
+    expect(r.waiting).toBe(true);
+    expect(r.question?.by.displayName).toBe('Ryan Lee (demo)');
+  });
+
   it('is not waiting when the issue has no comments', () => {
     expect(isWaitingOnOwner(issue('A-1'), OWNER)).toEqual({ waiting: false });
   });

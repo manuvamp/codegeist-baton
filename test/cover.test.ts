@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { suggestIssueCovers, suggestPageCovers } from '../src/core/cover';
+import { looksLikeBot, suggestIssueCovers, suggestPageCovers } from '../src/core/cover';
 import { arjun, bot, change, comment, ctx, history, issue, lee, manu, noDefault, page, person, priya, sam } from './fixtures/gather/factory';
 
 const ids = (c: { person: { accountId: string } }[]) => c.map((x) => x.person.accountId);
@@ -132,5 +132,12 @@ describe('suggestPageCovers', () => {
     const p = page('1', { lastEditedBy: person(manu), lastEditedAt: '2026-12-10T10:00:00.000Z' });
     expect(ids(suggestPageCovers(p, ctx))).toEqual(['u-lee']);
     expect(suggestPageCovers(p, noDefault)).toEqual([]);
+  });
+});
+
+describe('looksLikeBot', () => {
+  it('flags seeded service accounts but not people', () => {
+    for (const n of ['config-fy26-bot', 'provision-fy26-5-bot', 'OneAtlassian Bitbucket', 'OneAtlassian Bitbucket0', 'field-demo-bot', 'Automation for Jira', '']) expect(looksLikeBot(n)).toBe(true);
+    for (const n of ['Ryan Lee', 'Alana Grant', 'Abbott Smith', 'Robot Jones']) expect(looksLikeBot(n)).toBe(false);
   });
 });

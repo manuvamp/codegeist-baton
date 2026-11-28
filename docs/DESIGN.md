@@ -102,12 +102,14 @@ Actions (all `GET` unless stated), every one also listed in `rovo:mcp` except `s
 | `changes-since` | `since` (string ISO date, optional, default handover start) | ledger + recap lines for the caller's handover, or for handovers they cover |
 | `get-issue-brief` | `issueKey` (string) | handover info, state of play, ledger, last 5 comments |
 | `get-recap` | `handoverId` (string, optional) | the Recap |
-Day-1 check: whether `UPDATE` actions invoke reliably with a confirm card. If not, rename to `submit-state-of-play` with `GET` and document why (it writes only Baton's own draft, never Jira or Confluence data).
+Day-1 check, verified live 2026-11-28: the `UPDATE` action shows a "Please review" confirm card with the JSON and invokes reliably after "Confirm selected". It stays `UPDATE`.
 Action handlers identify the caller from the invocation context (`context.principal.accountId` or equivalent), never from an input.
 
 ## Resolver API (Custom UI -> backend), all via `invoke(name, payload)`
 | Name | Payload | Returns |
 |---|---|---|
+| `takeBackPlan` | `{ id }` (owner) | `TakeBackPlan` from fresh issue data |
+| `getLedger` | `{ id }` (owner, or a cover: only their items) | `LedgerEntry[]` (de-duplicated) |
 | `getContext` | none | `{ me: Person, siteUrl, rovoAgentKey, today, draft?: Handover, active?: Handover, covering: Handover[], returned?: Handover }` |
 | `searchUsers` | `{ query }` | `Person[]` (max 10, atlassian accounts only) |
 | `listSpaces` | none | `{ id, key, name }[]` spaces the user can create pages in (max 25) |
@@ -116,7 +118,7 @@ Action handlers identify the caller from the invocation context (`context.princi
 | `updateItems` | `{ id, items: ItemPatch[] }` | `Handover` |
 | `updateHandover` | `{ id, patch: { defaultCover?, start?, end?, note?, spaceId? } }` | `Handover` |
 | `previewPage` | `{ id }` | `{ title, storageHtml }` |
-| `pass` | `{ id }` | `Handover` (status `active`, `results` filled) |
+| `pass` | `{ id, spaceId? }` | `Handover` (status `active`, `results` filled) |
 | `retryFailed` | `{ id }` | `Handover` |
 | `recap` | `{ id }` | `Recap` |
 | `takeBack` | `{ id, itemIds?: string[] }` | `{ handover: Handover, results: PassResult[] }` |
@@ -131,7 +133,7 @@ Errors: resolvers throw `Error` with a user-readable message; the UI shows it in
 ## Demo data (one click, honest)
 The real demo site has about 10 seeded people and the owner has no issues and no pages, so demo data brings its own colleagues. `loadDemoData` picks 2-3 active `atlassian` accounts other than the caller from `GET /rest/api/3/user/assignable/search?project=<KEY>` (no apps, no inactive accounts) and, in the project the user picks, creates 8 issues labelled `baton-demo` as the user. Each is first assigned to a colleague, then reassigned to the user, so the changelog shows a real previous assignee (which drives cover suggestions). Priority varies; due dates are relative to today: overdue, due before a leave starting in 3 days, due during a 12-day leave, none. One `blocks` link joins two demo issues. Question comments are posted by the app (`asApp`), start with "Demo: (on behalf of <colleague>)" and carry a real ADF mention of the user, so `isWaitingOnOwner` fires. A Confluence page "Demo: Checkout retry design", created by the user in a space they can create in (the one they pick, else the first), gets one open footer comment from the app, also marked "Demo:". Nothing pretends to be a real colleague. If there are no colleagues, issues are simply assigned to the user. Every step is attempted on its own and reported in `steps` (`{ step, ok, key?, error? }`), so a half-loaded demo is visible.
 `removeDemoData` deletes the issues by stored keys plus any issue labelled `baton-demo` that the user reported, and the page, and keeps in `settings:demo` whatever it could not delete.
-`simulateWhileAway` (owner only, active handover only, demo issues only) lets a judge see acts 2 and 3 without waiting: the app posts a decision comment ("Agreed: we'll go with the 3-retry limit.") and a question that mentions the owner, plus a progress note, as "Demo:" comments; one demo issue moves to Done and one is reassigned from the cover back to the owner, both as the owner. The recap reads Jira directly, so it shows these at once. The ledger gets them from the Jira events within about 3 minutes, unless the platform's `ignoreSelf` filter also drops changes the app makes on the user's behalf (not verifiable offline); app comments never reach the ledger because `ignoreSelf` is on.
+`simulateWhileAway` (owner only, active handover only, demo issues only) lets a judge see acts 2 and 3 without waiting: the app posts a decision comment ("Agreed: we'll go with the 3-retry limit.") and a question that mentions the owner, plus a progress note, as "Demo:" comments; one demo issue moves to Done and one is reassigned from the cover back to the owner, both as the owner. The recap reads Jira directly, so it shows these at once. Verified live 2026-11-28: `ignoreSelf` drops every change the app makes, `asApp` and `asUser` alike, so the trigger never sees them; `simulateWhileAway` therefore appends a ledger entry for each change it makes itself, and `getLedger`/`issueBrief` de-duplicate against any event copy. Changes people make in Jira reach the trigger in about 2 seconds.
 
 ## Storage keys (KVS)
 - `handover:<id>`: `Handover` (items included; keep under 200 items; values over 200 KB are split into `handover:<id>:items:<n>` by the store layer).

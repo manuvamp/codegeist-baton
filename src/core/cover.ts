@@ -86,3 +86,13 @@ export function suggestPageCovers(page: RawPage, ctx: GatherContext): CoverCandi
   board.add(ctx.defaultCover, 2, 'Your default cover');
   return board.top();
 }
+
+/**
+ * Seeded and service accounts often have accountType "atlassian" but are not people
+ * ("config-fy26-bot", "OneAtlassian Bitbucket"). Used to keep them out of demo colleagues and pickers.
+ */
+export function looksLikeBot(displayName: string | undefined): boolean {
+  const n = (displayName ?? '').trim();
+  if (!n) return true;
+  return /(^|[\s_-])bot\d*($|[\s_-])|bitbucket|^oneatlassian|automation|integration|service account|^system$|^admin$|jira|confluence|statuspage|opsgenie/i.test(n);
+}

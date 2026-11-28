@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildRecap, type RecapInput } from '../src/core/recap';
+import { buildRecap, isPassEcho, mainCover, type RecapInput } from '../src/core/recap';
 import type { LedgerEntry } from '../src/core/types';
 import {
   SITE, approvals, arjun, comment, adf, issue, lee, manu, men, mentionedUnanswered, newlyAssigned, priya, sam,
@@ -180,5 +180,40 @@ describe('buildRecap edge cases', () => {
     const current = [issue('PAY-24', 'Clean up stale feature flags', { cat: 'done', status: 'Done', assignee: priya, resolutiondate: '2026-12-31T09:00:00.000Z' })];
     const r = buildRecap(input({ ...empty, current }));
     expect(texts(r.closed)).toEqual(['PAY-24: It was closed on Dec 31.']);
+  });
+});
+
+describe('mainCover (Recap.cover)', () => {
+  it('names the person covering most items', () => {
+    const h = scenarioHandover();
+    const r = buildRecap(input({ handover: h }));
+    expect(r.cover).toBeDefined();
+    expect(mainCover(h)?.accountId).toBe(r.cover?.accountId);
+  });
+  it('falls back to the default cover when no item has a cover', () => {
+    const h = scenarioHandover();
+    const bare = { ...h, items: h.items.map(({ cover: _c, ...rest }) => rest) };
+    expect(mainCover(bare)?.accountId).toBe(h.defaultCover?.accountId);
+  });
+});
+
+describe('pass echo and early return', () => {
+  const h = () => scenarioHandover();
+  it('drops the owner\'s pass (assignment to the cover, handover comment) but keeps other owner changes', () => {
+    const hh = h();
+    const passed = Date.parse(hh.passedAt!);
+    const at = new Date(passed + 30_000).toISOString();
+    const item = hh.items.find((i) => i.cover)!;
+    const base = { handoverId: hh.id, issueKey: item.key!, at, actor: hh.owner };
+    expect(isPassEcho({ ...base, type: 'assignee_changed', toId: item.cover!.accountId, to: item.cover!.displayName }, hh, passed)).toBe(true);
+    expect(isPassEcho({ ...base, type: 'commented', excerpt: 'Handed over by Baton. Manu is away.' }, hh, passed)).toBe(true);
+    expect(isPassEcho({ ...base, type: 'assignee_changed', toId: hh.owner.accountId }, hh, passed)).toBe(false);
+    expect(isPassEcho({ ...base, type: 'resolved', to: 'Done' }, hh, passed)).toBe(false);
+    expect(isPassEcho({ ...base, actor: item.cover, type: 'assignee_changed', toId: item.cover!.accountId }, hh, passed)).toBe(false);
+  });
+  it('a return before the leave starts runs the period from the pass day, never backwards', () => {
+    const hh = { ...h(), start: '2026-12-23', passedAt: '2026-12-15T09:00:00.000Z' };
+    const r = buildRecap(input({ handover: hh, today: '2026-12-15', now: '2026-12-15T10:00:00.000Z' }));
+    expect(r.period).toEqual({ start: '2026-12-15', end: '2026-12-15' });
   });
 });

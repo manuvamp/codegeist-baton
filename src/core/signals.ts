@@ -74,10 +74,15 @@ export function isWaitingOnOwner(
   const users = issueUsers(issue);
   const text = commentText(latest.body, users);
   if (!mentionsOwner && !(ownerInvolved && endsWithQuestion(text))) return { waiting: false };
-  const by = toPerson(latest.author);
-  if (!by) return { waiting: false };
+  const author = toPerson(latest.author);
+  if (!author) return { waiting: false };
+  // Baton's demo comments are posted by the app "on behalf of" a colleague; name that colleague, marked (demo).
+  const demo = latest.author.accountType === 'app' ? DEMO_ON_BEHALF.exec(text) : null;
+  const by = demo ? { ...author, displayName: `${demo[1].trim()} (demo)` } : author;
   return { waiting: true, question: { by, at: latest.created, excerpt: excerpt(text, 300) } };
 }
+
+const DEMO_ON_BEHALF = /^Demo: \(on behalf of ([^)]{1,100})\)/;
 
 // ---------------------------------------------------------------- links
 

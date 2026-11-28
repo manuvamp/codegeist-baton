@@ -17,11 +17,12 @@ export function fmtDate(d: ISODate | undefined, today?: ISODate): string {
 }
 
 export function fmtRange(start: ISODate, end: ISODate | undefined, today?: ISODate): string {
+  if (end && end.slice(0, 10) === start.slice(0, 10)) return fmtDate(start, today);
   return end ? `${fmtDate(start, today)} to ${fmtDate(end, today)}` : `from ${fmtDate(start, today)}`;
 }
 
 export function firstName(p?: Person | null): string {
-  return p?.displayName.split(' ')[0] ?? 'someone';
+  return p?.displayName?.split(' ')[0] || 'someone';
 }
 
 export function initials(name: string): string {
@@ -38,6 +39,11 @@ export const REASON_LABEL: Record<Reason, string> = {
   role_change: 'Changing role',
   leaving: 'Leaving',
 };
+
+/** "Ryan", "Ryan and Kevin", "Ryan, Kevin and Max". */
+export function joinNames(names: string[]): string {
+  return names.length <= 2 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
 
 export function plural(n: number, one: string, many?: string): string {
   return `${n} ${n === 1 ? one : many ?? one + 's'}`;

@@ -67,6 +67,7 @@ export interface ItemFacts {
   dueDate?: ISODate;
   issueType?: string;
   projectKey?: string;
+  labels?: string[]; // issue labels at gather time (lets the UI spot Baton demo issues)
   assignee?: Person | null;
   reporter?: Person | null;
   updated?: ISODate; // timestamp
@@ -190,6 +191,7 @@ export interface Recap {
   stillWithCover: RecapLine[];
   quiet: RecapLine[];
   generatedAt: ISODate;
+  cover?: Person; // the main cover (most items), else the default cover; added for the "Still with <cover>" heading
 }
 
 export interface TakeBackStep {
@@ -208,4 +210,5 @@ export interface IssueBrief {
   handover: Pick<Handover, 'id' | 'owner' | 'start' | 'end' | 'status' | 'passedAt' | 'page'>;
   item: WorkItem;
   ledger: LedgerEntry[];
+  today?: ISODate; // server date, so the panel formats dates like the rest of Baton
 }

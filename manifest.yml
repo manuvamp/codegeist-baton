@@ -13,7 +13,7 @@ modules:
       resource: main
       resolver:
         function: resolver
-      viewportSize: medium
+      viewportSize: large
 
   rovo:agent:
     - key: baton-agent

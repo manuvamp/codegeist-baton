@@ -30,6 +30,8 @@ export interface AppContext {
   returned?: Handover;
 }
 
+export interface DemoStep { step: string; ok: boolean; key?: string; error?: string }
+export interface SimulateResult { steps: DemoStep[]; ok: number; failed: number; message: string }
 export interface Space { id: string; key: string; name: string }
 export interface Project { key: string; name: string }
 export interface GatherInput { reason: Reason; start: ISODate; end?: ISODate; defaultCover?: Person; note?: string }
@@ -72,7 +74,7 @@ export const api = {
   updateItems: (id: string, items: ItemPatch[]) => call<Handover>('updateItems', { id, items }),
   updateHandover: (id: string, patch: HandoverPatch) => call<Handover>('updateHandover', { id, patch }),
   previewPage: (id: string) => call<{ title: string; storageHtml: string }>('previewPage', { id }),
-  pass: (id: string) => call<Handover>('pass', { id }),
+  pass: (id: string, spaceId?: string) => call<Handover>('pass', spaceId ? { id, spaceId } : { id }),
   retryFailed: (id: string) => call<Handover>('retryFailed', { id }),
   recap: (id: string) => call<Recap>('recap', { id }),
   takeBack: (id: string, itemIds?: string[]) =>
@@ -82,9 +84,9 @@ export const api = {
     call<{ created: string[] }>('loadDemoData', spaceId ? { projectKey, spaceId } : { projectKey }),
   removeDemoData: () => call<{ removed: number }>('removeDemoData'),
   discardDraft: (id: string) => call<{ ok: true }>('discardDraft', { id }),
+  simulateWhileAway: (id: string) => call<SimulateResult>('simulateWhileAway', { id }),
 
-  // Not in DESIGN's Resolver API yet (proposed). Fallbacks keep the UI working without them.
-  /** Proposed resolver `takeBackPlan { id } -> TakeBackPlan`, so the confirm dialog can list the plan before acting. */
+  /** Resolver `takeBackPlan { id } -> TakeBackPlan` (fresh issue data), so the confirm dialog lists the plan before acting. */
   takeBackPlan: async (h: Handover): Promise<TakeBackPlan> => {
     try {
       return await call<TakeBackPlan>('takeBackPlan', { id: h.id });
@@ -92,7 +94,7 @@ export const api = {
       return fallbackPlan(h);
     }
   },
-  /** Proposed resolver `getLedger { id } -> LedgerEntry[]` for the Covering tab ("Since the handover"). */
+  /** Resolver `getLedger { id } -> LedgerEntry[]` for the Covering tab ("Since the handover"). */
   getLedger: async (id: string): Promise<LedgerEntry[]> => {
     try {
       return await call<LedgerEntry[]>('getLedger', { id });
@@ -103,7 +105,7 @@ export const api = {
 };
 
 function fallbackPlan(h: Handover): TakeBackPlan {
-  const cover = (p?: Person) => p?.displayName.split(' ')[0] ?? 'your cover';
+  const cover = (p?: Person) => p?.displayName?.split(' ')[0] || 'your cover';
   return {
     steps: h.items
       .filter((i) => i.include && i.kind === 'issue')

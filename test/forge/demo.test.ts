@@ -88,6 +88,9 @@ describe('loadDemoData', () => {
     expect(links).toHaveLength(1);
     expect(out.created).toContain(links[0].body.outwardIssue.key);
     expect(out.created).toContain(links[0].body.inwardIssue.key);
+    // Jira's inverted Blocks link: the blocker (billing migration, 4th issue) goes in inwardIssue.
+    expect(links[0].body.inwardIssue.key).toBe(out.created[3]);
+    expect(links[0].body.outwardIssue.key).toBe(out.created[4]);
 
     expect(await repo.getDemo()).toMatchObject({ projectKey: 'PROJ', pageId: '777', issueKeys: out.created.slice(0, 8) });
     expect((await repo.getDemo())!.colleagues).toHaveLength(3);
@@ -251,6 +254,18 @@ describe('simulateWhileAway', () => {
     expect(back.body).toEqual({ accountId: OWNER.accountId });
     expect(back.path).not.toContain('PROJ-2'); // not the one that was just closed
     expect(fake.calls.some((c) => c.path.includes('REAL-1'))).toBe(false);
+  });
+
+  it('records every simulated change in the ledger directly (events may be filtered as self or pass echo)', async () => {
+    const { repo, handlers } = await activeDemo();
+    await handlers.simulateWhileAway({ id: 'h1' }, as(OWNER));
+    const ledger = await repo.readLedger('h1');
+    expect(ledger.map((e) => `${e.issueKey} ${e.type}`).sort()).toEqual(
+      ['PROJ-1 commented', 'PROJ-2 commented', 'PROJ-2 resolved', 'PROJ-3 assignee_changed', 'PROJ-3 commented'].sort(),
+    );
+    expect(ledger.find((e) => e.type === 'assignee_changed')).toMatchObject({ toId: OWNER.accountId, actor: OWNER });
+    expect(ledger.find((e) => e.issueKey === 'PROJ-1')?.mentionsOwner).toBe(true);
+    expect(ledger.find((e) => e.type === 'commented' && e.issueKey === 'PROJ-2')?.excerpt).toContain('Agreed');
   });
 
   it('reports a step that fails and still does the rest', async () => {

@@ -20,7 +20,7 @@ export function IssuePanel({ issueKey }: { issueKey?: string }) {
   if (!brief) return <div className="panel"><div className="quiet"><BatonMark size={16} /> This issue is not part of a handover.</div></div>;
 
   const { handover: h, item } = brief;
-  const today = IS_MOCK ? TODAY : new Date().toISOString().slice(0, 10);
+  const today = brief.today ?? (IS_MOCK ? TODAY : new Date().toISOString().slice(0, 10));
   const ask = async () => {
     try {
       await openRovo(`What do I need to know about ${issueKey}?`);

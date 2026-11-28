@@ -196,6 +196,42 @@ describe('recap and take back', () => {
   });
 });
 
+describe('gap resolvers', () => {
+  beforeEach(() => {
+    fake.reset();
+    fakePassEndpoints();
+  });
+
+  it('pass accepts a spaceId and records the page result under itemId "page"', async () => {
+    await setup();
+    const { handlers } = await setup();
+    const h = (await handlers.pass({ id: 'h1', spaceId: '777' }, as(OWNER))) as Handover;
+    expect(fake.calls.find((c) => c.path === '/wiki/api/v2/pages')!.body.spaceId).toBe('777');
+    expect(h.spaceId).toBe('777');
+    expect(h.results!.find((r) => r.action === 'page')).toMatchObject({ itemId: 'page', ok: true });
+  });
+
+  it('takeBackPlan is owner only and plans from fresh data', async () => {
+    const { handlers } = await setup();
+    await handlers.pass({ id: 'h1' }, as(OWNER));
+    fake.on('POST', /^\/rest\/api\/3\/issue\/bulkfetch$/, () => ({
+      body: { issues: [issue('PROJ-1', { assignee: { accountId: COVER.accountId, displayName: COVER.displayName, accountType: 'atlassian' } }), issue('PROJ-2')] },
+    }));
+    const plan = (await handlers.takeBackPlan({ id: 'h1' }, as(OWNER))) as any;
+    expect(plan.steps.find((s: any) => s.key === 'PROJ-1').action).toBe('reassign_to_owner');
+    await expect(handlers.takeBackPlan({ id: 'h1' }, as(COVER))).rejects.toThrow(/Only the person/);
+  });
+
+  it('getLedger: owner and cover can read, a stranger cannot', async () => {
+    const { repo, handlers } = await setup();
+    await handlers.pass({ id: 'h1' }, as(OWNER));
+    await repo.appendLedger('h1', [ledgerEntry()]);
+    expect(((await handlers.getLedger({ id: 'h1' }, as(OWNER))) as any[]).length).toBe(1);
+    expect(((await handlers.getLedger({ id: 'h1' }, as(COVER))) as any[]).length).toBe(1);
+    await expect(handlers.getLedger({ id: 'h1' }, as(STRANGER))).rejects.toThrow(/someone else/);
+  });
+});
+
 describe('drafts', () => {
   beforeEach(() => fake.reset());
 

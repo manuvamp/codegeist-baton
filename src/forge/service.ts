@@ -1,9 +1,10 @@
 // Baton's backend operations, shared by the Custom UI resolvers and the Rovo actions.
 // Identity always comes from the invocation context (caller.accountId), never from a payload.
 // Writes to Jira/Confluence run as the user (asUser) except the honest "Demo:" comments (asApp).
-import type { Handover, IssueBrief, ItemPatch, PassResult, Person, Reason, Recap, WorkItem } from '../core/types';
+import type { Handover, IssueBrief, ItemPatch, LedgerEntry, PassResult, Person, Reason, Recap, TakeBackPlan, WorkItem } from '../core/types';
 import type { JiraIssue } from '../core/raw';
-import { doc, mention, p, t } from '../core/adf';
+import { adfMentions, adfToText, doc, excerpt, mention, p, t, type AdfDoc } from '../core/adf';
+import { dedupeEntries, demoActor, userToPerson } from '../core/ledger';
 import { Repo, type DemoState } from '../core/repo';
 import { buildRecap } from '../core/recap';
 import { planTakeBack } from '../core/takeback';
@@ -286,7 +287,7 @@ export async function runPass(deps: Deps, h0: Handover, siteUrl: string): Promis
   try {
     // 1. The Confluence handover page (one briefing mention of the cover lives in it).
     if (!h.page) {
-      await step('handover', 'page', async () => {
+      await step('page', 'page', async () => {
         const spaceId = h.spaceId ?? (await confluence.listCreatableSpaces('user', 1))[0]?.id;
         if (!spaceId) throw new Error('There is no Confluence space where you can create pages.');
         const rendered = renderHandoverPage(h, { today, siteUrl });
@@ -388,6 +389,22 @@ export async function computeRecap(deps: Deps, h: Handover, siteUrl: string): Pr
   });
 }
 
+/** The take-back plan from fresh issue data (owner only; the resolver checks). */
+export async function takeBackPlanFor(h: Handover): Promise<TakeBackPlan> {
+  if (h.status === 'draft') throw new Error('This handover has not been passed yet.');
+  const keys = h.items.filter((i) => i.kind === 'issue' && i.include && i.key).map((i) => i.key!);
+  const current = keys.length ? await jira.getIssues('user', keys) : [];
+  return planTakeBack(h, current);
+}
+
+/** Ledger entries for a handover; the owner sees all of them, a cover only the items they cover. */
+export async function ledgerFor(deps: Deps, h: Handover, caller: Caller) {
+  const all = dedupeEntries(await deps.repo.readLedger(h.id));
+  if (isOwner(h, caller.accountId) || h.defaultCover?.accountId === caller.accountId) return all;
+  const mine = new Set(h.items.filter((i) => i.cover?.accountId === caller.accountId && i.key).map((i) => i.key!));
+  return all.filter((e) => mine.has(e.issueKey));
+}
+
 export async function runTakeBack(deps: Deps, h0: Handover, itemIds?: string[]): Promise<{ handover: Handover; results: PassResult[] }> {
   if (h0.status === 'draft') throw new Error('This handover has not been passed yet.');
   const now = deps.clock();
@@ -426,10 +443,10 @@ export async function runTakeBack(deps: Deps, h0: Handover, itemIds?: string[]):
     if (h.page) {
       try {
         await confluence.appendToPage('user', h.page.id, returnedStatusHtml(h, todayUTC(now)), 'Returned');
-        results.push({ itemId: 'handover', action: 'page', ok: true });
+        results.push({ itemId: 'page', action: 'page', ok: true });
       } catch (e) {
         if (isAuthError(e)) throw e;
-        results.push({ itemId: 'handover', action: 'page', ok: false, error: errMsg(e) });
+        results.push({ itemId: 'page', action: 'page', ok: false, error: errMsg(e) });
       }
     }
     await deps.repo.saveHandover(h);
@@ -462,11 +479,12 @@ export async function issueBriefFor(deps: Deps, issueKey: unknown, caller: Calle
     const visible = await soft(jira.getIssues('user', [key], { fields: ['summary'], changelog: false }), [] as JiraIssue[]);
     if (!visible.some((i) => i.key === key)) return null;
   }
-  const ledger = (await deps.repo.readLedger(h.id)).filter((e) => e.issueKey === key);
+  const ledger = dedupeEntries((await deps.repo.readLedger(h.id)).filter((e) => e.issueKey === key));
   return {
     handover: { id: h.id, owner: h.owner, start: h.start, end: h.end, status: h.status, passedAt: h.passedAt, page: h.page },
     item,
     ledger,
+    today: todayUTC(deps.clock()),
   };
 }
 
@@ -547,7 +565,7 @@ export async function loadDemoData(
       project: { key: projectKey },
       issuetype: { id: issueType.id },
       summary: `Demo: ${spec.summary}`,
-      description: demoDescription('Demo issue created by Baton so you can try a handover. Remove it from Baton > Settings.'),
+      description: demoDescription('Demo issue created by Baton so you can try a handover. Remove it from Baton > Demo data.'),
       labels: [DEMO_LABEL],
       ...(spec.due !== undefined ? { duedate: addDays(today, spec.due) } : {}),
     };
@@ -607,7 +625,7 @@ export async function loadDemoData(
         spaceId,
         title: DEMO_PAGE_TITLE,
         storageHtml:
-          '<p>Demo page created by Baton so you can try a handover. Remove it from Baton &gt; Settings.</p>' +
+          '<p>Demo page created by Baton so you can try a handover. Remove it from Baton &gt; Demo data.</p>' +
           '<h2>Retries</h2><ul><li><p>Failed card payments are retried by the checkout service.</p></li><li><p>Proposal: 3 retries, 10 minutes apart, then notify the customer.</p></li></ul>' +
           '<h2>Open question</h2><p>Is 3 enough for slow EU banks?</p>',
       };
@@ -688,18 +706,31 @@ export async function simulateWhileAway(
   const back = take(withCover) ?? withCover[0];
   const who = (i: Item): string => i.cover?.displayName ?? demo?.colleagues?.[0]?.displayName ?? 'a colleague';
 
+  // The ledger normally fills from Jira events, but those can be dropped as self-generated (the app's
+  // own comments) or as the echo of the owner's pass (changes the owner makes right after passing).
+  // So each change made here is also recorded directly; readers dedupe against the event copies.
+  const recorded: LedgerEntry[] = [];
+  const ownerId = h.owner.accountId;
+  const comment = async (step: string, key: string, body: AdfDoc): Promise<void> => {
+    await runStep(steps, step, key, async () => {
+      const res = await jira.addComment('app', key, body);
+      const text = adfToText(body);
+      recorded.push({
+        handoverId: h.id,
+        issueKey: key,
+        type: 'commented',
+        at: res?.created ? new Date(res.created).toISOString() : iso(deps.clock()),
+        ...(userToPerson(res?.author) ? { actor: demoActor(userToPerson(res?.author), text) } : {}),
+        ...(text ? { excerpt: excerpt(text, 300) } : {}),
+        mentionsOwner: adfMentions(body).includes(ownerId),
+      });
+    });
+  };
+
   // Two or three comments from the app: a decision, a question to the owner, a progress note.
-  await runStep(steps, 'Decision comment', decided.key, () =>
-    jira.addComment('app', decided.key!, doc(p(t(`${onBehalf(who(decided))}Agreed: we'll go with the 3-retry limit.`)))),
-  );
-  await runStep(steps, 'Question to you', asked.key, () =>
-    jira.addComment('app', asked.key!, doc(p(t(onBehalf(who(asked))), mention(h.owner.accountId, h.owner.displayName), t(' can you confirm the date before we tell the customer?')))),
-  );
-  if (back) {
-    await runStep(steps, 'Progress comment', back.key, () =>
-      jira.addComment('app', back.key!, doc(p(t(`${onBehalf(who(back))}First half is done, picking up the rest tomorrow.`)))),
-    );
-  }
+  await comment('Decision comment', decided.key!, doc(p(t(`${onBehalf(who(decided))}Agreed: we'll go with the 3-retry limit.`))));
+  await comment('Question to you', asked.key!, doc(p(t(onBehalf(who(asked))), mention(ownerId, h.owner.displayName), t(' can you confirm the date before we tell the customer?'))));
+  if (back) await comment('Progress comment', back.key!, doc(p(t(`${onBehalf(who(back))}First half is done, picking up the rest tomorrow.`))));
 
   // One issue goes to Done.
   await runStep(steps, 'Move to Done', decided.key, async () => {
@@ -708,11 +739,20 @@ export async function simulateWhileAway(
       transitions.find((x) => x.to?.statusCategory?.key === 'done') ?? transitions.find((x) => /^(done|closed|resolved|complete|completed)$/i.test(x.to?.name ?? x.name));
     if (!done) throw new Error(`${decided.key} has no way to Done from its current status.`);
     await jira.transitionIssue('user', decided.key!, done.id);
+    const from = fresh.get(decided.key!)?.fields.status?.name;
+    recorded.push({ handoverId: h.id, issueKey: decided.key!, type: 'resolved', at: iso(deps.clock()), actor: h.owner, ...(from ? { from } : {}), to: done.to?.name ?? done.name });
   });
 
   // One issue comes back from the cover to the owner.
-  if (back) await runStep(steps, 'Reassign back to you', back.key, () => jira.assignIssue('user', back.key!, h.owner.accountId));
-  else steps.push({ step: 'Reassign back to you', ok: false, error: 'No demo issue is assigned to a cover right now.' });
+  if (back) {
+    await runStep(steps, 'Reassign back to you', back.key, async () => {
+      await jira.assignIssue('user', back.key!, ownerId);
+      const fromName = fresh.get(back.key!)?.fields.assignee?.displayName ?? back.cover?.displayName;
+      recorded.push({ handoverId: h.id, issueKey: back.key!, type: 'assignee_changed', at: iso(deps.clock()), actor: h.owner, ...(fromName ? { from: fromName } : {}), to: h.owner.displayName, toId: ownerId });
+    });
+  } else steps.push({ step: 'Reassign back to you', ok: false, error: 'No demo issue is assigned to a cover right now.' });
+
+  if (recorded.length) await deps.repo.appendLedger(h.id, recorded);
 
   const ok = steps.filter((s) => s.ok).length;
   const failed = steps.length - ok;
@@ -722,7 +762,7 @@ export async function simulateWhileAway(
     failed,
     message: failed
       ? `Simulated ${ok} of ${steps.length} changes. Open the steps for what did not work.`
-      : `Simulated ${ok} changes. Jira events reach the ledger within about 3 minutes; the Welcome back recap reads Jira directly, so it shows them now.`,
+      : `Simulated ${ok} changes. They are in Baton's ledger and the Welcome back recap now.`,
   };
 }
 

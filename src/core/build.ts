@@ -76,6 +76,7 @@ export function issueFacts(issue: JiraIssue, ownerId: string, today?: ISODate): 
   facts.assignee = toPerson(f.assignee) ?? null;
   facts.reporter = toPerson(f.reporter) ?? null;
   if (f.updated) facts.updated = f.updated;
+  if (f.labels?.length) facts.labels = f.labels.slice(0, 20);
 
   // Last activity: the newest of the latest comment and the latest changelog entry (a comment wins a tie).
   const latestComment = comments[comments.length - 1];

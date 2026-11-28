@@ -1,15 +1,13 @@
 // Baton's storage layout (docs/DESIGN.md "Storage keys") over a Store. Pure.
 import type { Store } from './store';
-import type { Handover, LedgerEntry } from './types';
+import type { Handover, LedgerEntry, Person } from './types';
 
 export interface OwnerIndex { draftId?: string; activeId?: string; history: string[] }
-export interface DemoState { issueKeys: string[]; pageId?: string; projectKey?: string }
+export interface DemoState { issueKeys: string[]; pageId?: string; projectKey?: string; colleagues?: Person[] }
 
 export const ITEMS_PER_CHUNK = 40;
-export const LEDGER_PER_CHUNK = 200;
 
 type StoredHandover = Omit<Handover, 'items'> & { items: []; itemChunks: number };
-interface LedgerMeta { chunks: number; count: number }
 
 const K = {
   handover: (id: string) => `handover:${id}`,
@@ -17,10 +15,14 @@ const K = {
   owner: (id: string) => `owner:${id}`,
   cover: (id: string) => `cover:${id}`,
   issue: (key: string) => `issue:${key}`,
-  ledger: (id: string, n: number) => `ledger:${id}:${n}`,
-  ledgerMeta: (id: string) => `ledgermeta:${id}`,
+  ledgerPrefix: (id: string) => `ledger:${id}:`,
+  ledger: (id: string, atMs: number, rand: string) => `ledger:${id}:${String(Math.max(0, Math.floor(atMs))).padStart(13, '0')}:${rand}`,
   demo: 'settings:demo',
 };
+
+function shortRandom(): string {
+  return Math.random().toString(36).slice(2, 10).padEnd(8, '0');
+}
 
 function defaultId(): string {
   const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
@@ -60,9 +62,8 @@ export class Repo {
     const stored = await this.store.get<StoredHandover>(K.handover(id));
     for (let n = 0; n < (stored?.itemChunks ?? 0); n++) await this.store.delete(K.items(id, n));
     await this.store.delete(K.handover(id));
-    const meta = await this.store.get<LedgerMeta>(K.ledgerMeta(id));
-    for (let n = 0; n < (meta?.chunks ?? 0); n++) await this.store.delete(K.ledger(id, n));
-    await this.store.delete(K.ledgerMeta(id));
+    const ledger = await this.store.list<LedgerEntry>(K.ledgerPrefix(id));
+    for (let i = 0; i < ledger.length; i += 20) await Promise.all(ledger.slice(i, i + 20).map((e) => this.store.delete(e.key)));
   }
 
   async getOwnerIndex(accountId: string): Promise<OwnerIndex> {
@@ -73,6 +74,9 @@ export class Repo {
     await this.store.set(K.owner(accountId), { ...idx, history: idx.history ?? [] });
   }
 
+  // addCovering / removeCovering and setOwnerIndex are read-modify-write, but they run only from
+  // user actions (pass, take back, draft edits) of one person at a time, never from concurrent Jira
+  // events, so they do not need the one-key-per-entry treatment the ledger got.
   async addCovering(accountId: string, handoverId: string): Promise<void> {
     const ids = (await this.store.get<string[]>(K.cover(accountId))) ?? [];
     if (!ids.includes(handoverId)) await this.store.set(K.cover(accountId), [...ids, handoverId]);
@@ -108,30 +112,27 @@ export class Repo {
     return idx ? this.getHandover(idx.handoverId) : undefined;
   }
 
-  /** Appends in chunks of 200. Not safe against two concurrent appends to the same handover. */
+  /**
+   * One KVS key per entry, written once and never read back to modify: two Jira events for the same
+   * handover arriving together (an assign also fires an update) cannot overwrite each other.
+   * Key: ledger:<handoverId>:<at epoch ms, 13 digits>:<random>.
+   */
   async appendLedger(handoverId: string, entries: LedgerEntry[]): Promise<void> {
-    if (!entries.length) return;
-    const meta = (await this.store.get<LedgerMeta>(K.ledgerMeta(handoverId))) ?? { chunks: 0, count: 0 };
-    let n = Math.max(meta.chunks - 1, 0);
-    let chunk = meta.chunks ? ((await this.store.get<LedgerEntry[]>(K.ledger(handoverId, n))) ?? []) : [];
-    const queue = [...entries];
-    while (queue.length) {
-      if (chunk.length >= LEDGER_PER_CHUNK) {
-        await this.store.set(K.ledger(handoverId, n), chunk);
-        n++;
-        chunk = [];
-      }
-      chunk.push(...queue.splice(0, LEDGER_PER_CHUNK - chunk.length));
-    }
-    await this.store.set(K.ledger(handoverId, n), chunk);
-    await this.store.set(K.ledgerMeta(handoverId), { chunks: n + 1, count: meta.count + entries.length });
+    await Promise.all(
+      entries.map((e) => {
+        const ms = Date.parse(e.at);
+        return this.store.set(K.ledger(handoverId, Number.isNaN(ms) ? 0 : ms, shortRandom()), e);
+      }),
+    );
   }
 
+  /** All entries of a handover, oldest first (by `at`, then key). */
   async readLedger(handoverId: string): Promise<LedgerEntry[]> {
-    const meta = await this.store.get<LedgerMeta>(K.ledgerMeta(handoverId));
-    const out: LedgerEntry[] = [];
-    for (let n = 0; n < (meta?.chunks ?? 0); n++) out.push(...((await this.store.get<LedgerEntry[]>(K.ledger(handoverId, n))) ?? []));
-    return out;
+    const rows = await this.store.list<LedgerEntry>(K.ledgerPrefix(handoverId));
+    return rows
+      .filter((r) => r.value && typeof r.value === 'object' && !Array.isArray(r.value))
+      .sort((a, b) => (Date.parse(a.value.at) || 0) - (Date.parse(b.value.at) || 0) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+      .map((r) => r.value);
   }
 
   async getDemo(): Promise<DemoState | undefined> {

@@ -4,7 +4,7 @@
 import type { Handover, IssueBrief, ItemPatch, PassResult, Person, Reason, Recap, WorkItem } from '../core/types';
 import type { JiraIssue } from '../core/raw';
 import { doc, mention, p, t } from '../core/adf';
-import { Repo } from '../core/repo';
+import { Repo, type DemoState } from '../core/repo';
 import { buildRecap } from '../core/recap';
 import { planTakeBack } from '../core/takeback';
 import { issueHandoverComment, pageHandoverComment, renderHandoverPage, returnedStatusHtml, thanksComment } from '../core/render';
@@ -472,27 +472,56 @@ export async function issueBriefFor(deps: Deps, issueKey: unknown, caller: Calle
 
 // ------------------------------------------------------------------ demo data
 
+/** One step of a demo operation: the UI lists these so a half-loaded demo is never silent. */
+export interface DemoStep {
+  step: string;
+  ok: boolean;
+  key?: string; // issue key or page id the step is about
+  error?: string;
+}
+
+async function runStep<T>(steps: DemoStep[], step: string, key: string | undefined, fn: () => Promise<T>): Promise<T | undefined> {
+  try {
+    const out = await fn();
+    steps.push({ step, ok: true, ...(key ? { key } : {}) });
+    return out;
+  } catch (e) {
+    if (isAuthError(e)) throw e;
+    steps.push({ step, ok: false, ...(key ? { key } : {}), error: errMsg(e) });
+    return undefined;
+  }
+}
+
 interface DemoIssueSpec {
   summary: string;
   priority: string;
-  due?: number; // days from today
-  question?: string;
+  due?: number; // days from today: overdue (<0), before a leave that starts in 3 days (0..2), during the 12-day leave (3..15), none
+  question?: string; // asked by the previous assignee ("on behalf of"), mentioning the user
 }
 
 const DEMO_ISSUES: DemoIssueSpec[] = [
-  { summary: 'Fix login timeout on the mobile app', priority: 'Highest', due: -4, question: 'should we roll back the timeout change or wait for the fix?' },
+  { summary: 'Fix login timeout on the mobile app', priority: 'Highest', due: -4, question: 'can you confirm whether we roll back the timeout change or wait for the fix?' },
   { summary: 'Update the API rate limits page for partners', priority: 'High', due: 2 },
   { summary: 'Prepare the Q1 roadmap review', priority: 'Medium', due: 6, question: 'can you share the draft before the review?' },
-  { summary: 'Migrate billing webhooks to v2', priority: 'High', due: 9 },
+  { summary: 'Migrate billing webhooks to v2', priority: 'High', due: 9, question: 'can you confirm the retry limit before Friday?' },
   { summary: 'Release 4.2 checklist', priority: 'Medium', due: 12 },
   { summary: 'Customer escalation: export fails for large accounts', priority: 'Highest', question: 'is there a workaround we can give the customer today?' },
   { summary: 'Clean up old feature flags', priority: 'Low' },
   { summary: 'Renew the certificate for the status page', priority: 'High', due: 5 },
 ];
+const BLOCKER_INDEX = 3; // the billing migration blocks the release checklist
+const BLOCKED_INDEX = 4;
+export const DEMO_PAGE_TITLE = 'Demo: Checkout retry design';
 
 const demoDescription = (text: string) => doc(p(t(text)));
+const onBehalf = (name: string): string => `Demo: (on behalf of ${name}) `;
+const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
-export async function loadDemoData(deps: Deps, caller: Caller, payload: { projectKey: string; spaceId?: string }): Promise<{ created: string[] }> {
+export async function loadDemoData(
+  deps: Deps,
+  caller: Caller,
+  payload: { projectKey: string; spaceId?: string },
+): Promise<{ created: string[]; colleagues: string[]; steps: DemoStep[] }> {
   const projectKey = typeof payload?.projectKey === 'string' ? payload.projectKey.trim().toUpperCase() : '';
   if (!/^[A-Z][A-Z0-9_]{0,49}$/.test(projectKey)) throw new Error('Pick a project for the demo issues.');
   const existing = await deps.repo.getDemo();
@@ -501,18 +530,25 @@ export async function loadDemoData(deps: Deps, caller: Caller, payload: { projec
   if (me.accountId !== caller.accountId) throw new Error('Baton could not confirm who you are. Reload the page.');
   const today = todayUTC(deps.clock());
   const issueType = await jira.pickIssueType('user', projectKey);
-  const state = { issueKeys: [] as string[], projectKey, pageId: undefined as string | undefined };
+  const steps: DemoStep[] = [];
+  const state: DemoState = { issueKeys: [], projectKey };
   const created: string[] = [];
   const keys: (string | undefined)[] = [];
 
-  for (const spec of DEMO_ISSUES) {
+  // 2-3 seeded colleagues: active Atlassian accounts that can be assigned in this project, not the caller.
+  const people = (await runStep(steps, 'Find colleagues', undefined, () => jira.assignableUsers('user', projectKey, 20))) ?? [];
+  const colleagues = people.filter((x) => x.accountId !== me.accountId).slice(0, 3);
+  state.colleagues = colleagues;
+  const colleagueFor = (i: number): Person | undefined => (colleagues.length ? colleagues[i % colleagues.length] : undefined);
+
+  for (let i = 0; i < DEMO_ISSUES.length; i++) {
+    const spec = DEMO_ISSUES[i];
     const fields: Record<string, unknown> = {
       project: { key: projectKey },
       issuetype: { id: issueType.id },
       summary: `Demo: ${spec.summary}`,
       description: demoDescription('Demo issue created by Baton so you can try a handover. Remove it from Baton > Settings.'),
       labels: [DEMO_LABEL],
-      assignee: { accountId: me.accountId },
       ...(spec.due !== undefined ? { duedate: addDays(today, spec.due) } : {}),
     };
     let issue: { key: string } | undefined;
@@ -521,100 +557,233 @@ export async function loadDemoData(deps: Deps, caller: Caller, payload: { projec
     } catch (e) {
       if (isAuthError(e)) throw e;
       if (e instanceof RestError && e.status === 400) {
-        // The project may not allow priority, due date or assignee on create: retry with the basics.
+        // The project may not allow priority or due date on create: retry with the basics.
         const basic = { ...fields };
         delete basic.duedate;
-        delete basic.assignee;
         try {
           issue = await jira.createIssue('user', basic);
-          await jira.assignIssue('user', issue.key, me.accountId).catch(() => undefined);
         } catch (e2) {
           if (isAuthError(e2)) throw e2;
           if (!created.length) throw new Error(`Baton could not create demo issues in ${projectKey}: ${errMsg(e2)}`);
+          steps.push({ step: `Create issue ${i + 1}`, ok: false, error: errMsg(e2) });
         }
       } else if (!created.length) {
         throw new Error(`Baton could not create demo issues in ${projectKey}: ${errMsg(e)}`);
-      }
+      } else steps.push({ step: `Create issue ${i + 1}`, ok: false, error: errMsg(e) });
     }
     keys.push(issue?.key);
-    if (issue) {
-      created.push(issue.key);
-      state.issueKeys.push(issue.key);
-      await deps.repo.setDemo({ ...state });
-    }
+    if (!issue) continue;
+    const key = issue.key;
+    created.push(key);
+    state.issueKeys.push(key);
+    await deps.repo.setDemo({ ...state });
+    steps.push({ step: `Create issue ${i + 1}`, ok: true, key });
+
+    // First a colleague owns it, then it moves to the user: the changelog gets a real previous assignee.
+    const colleague = colleagueFor(i);
+    if (colleague) await runStep(steps, `Assign to ${colleague.displayName}`, key, () => jira.assignIssue('user', key, colleague.accountId));
+    await runStep(steps, 'Assign to you', key, () => jira.assignIssue('user', key, me.accountId));
   }
 
-  // One "blocks" link: the billing migration blocks the release checklist.
-  if (keys[3] && keys[4]) await soft(jira.linkBlocks('user', keys[3], keys[4]), undefined);
+  const blocker = keys[BLOCKER_INDEX];
+  const blocked = keys[BLOCKED_INDEX];
+  if (blocker && blocked) await runStep(steps, 'Link: blocks', blocker, () => jira.linkBlocks('user', blocker, blocked));
 
-  // Questions to the user, posted by the app account and plainly marked "Demo:".
+  // Questions to the user, posted by the app account on behalf of the colleague, plainly marked "Demo:".
   for (let i = 0; i < DEMO_ISSUES.length; i++) {
     const q = DEMO_ISSUES[i].question;
     const key = keys[i];
     if (!q || !key) continue;
-    await soft(jira.addComment('app', key, doc(p(t('Demo: '), mention(me.accountId, me.displayName), t(', ' + q)))), undefined);
+    const who = colleagueFor(i)?.displayName ?? 'a colleague';
+    await runStep(steps, 'Question comment', key, () => jira.addComment('app', key, doc(p(t(onBehalf(who)), mention(me.accountId, me.displayName), t(' ' + capital(q))))));
   }
 
   // One Confluence page owned by the user, with an open footer comment from the app.
   try {
     const spaceId = payload.spaceId ?? (await confluence.listCreatableSpaces('user', 1))[0]?.id;
-    if (spaceId) {
-      const page = await confluence.createPage('user', {
+    if (!spaceId) steps.push({ step: 'Create page', ok: false, error: 'There is no Confluence space where you can create pages.' });
+    else {
+      const input = {
         spaceId,
-        title: `Demo: Payments on-call runbook (${today})`,
+        title: DEMO_PAGE_TITLE,
         storageHtml:
           '<p>Demo page created by Baton so you can try a handover. Remove it from Baton &gt; Settings.</p>' +
-          '<h2>On call</h2><ul><li><p>Check the payments dashboard every morning.</p></li><li><p>Escalate failed payouts to the finance channel.</p></li></ul>',
-      });
-      state.pageId = page.id;
-      await deps.repo.setDemo({ ...state });
-      created.push(page.title ?? 'Demo page');
-      await soft(
-        confluence.addFooterComment('app', page.id, '<p>Demo: Who is on call over the holidays? Can you confirm the rota before you go?</p>'),
-        undefined,
-      );
+          '<h2>Retries</h2><ul><li><p>Failed card payments are retried by the checkout service.</p></li><li><p>Proposal: 3 retries, 10 minutes apart, then notify the customer.</p></li></ul>' +
+          '<h2>Open question</h2><p>Is 3 enough for slow EU banks?</p>',
+      };
+      let page: confluence.V2Page | undefined;
+      try {
+        page = await confluence.createPage('user', input);
+      } catch (e) {
+        if (isAuthError(e)) throw e;
+        // Titles are unique per space: a second try with the date added covers a leftover page.
+        if (e instanceof RestError && (e.status === 400 || e.status === 409)) {
+          try {
+            page = await confluence.createPage('user', { ...input, title: `${DEMO_PAGE_TITLE} (${today})` });
+          } catch (e2) {
+            if (isAuthError(e2)) throw e2;
+            steps.push({ step: 'Create page', ok: false, error: errMsg(e2) });
+          }
+        } else steps.push({ step: 'Create page', ok: false, error: errMsg(e) });
+      }
+      if (page) {
+        const pageId = page.id;
+        state.pageId = pageId;
+        await deps.repo.setDemo({ ...state });
+        created.push(page.title ?? DEMO_PAGE_TITLE);
+        steps.push({ step: 'Create page', ok: true, key: pageId });
+        const who = colleagues[0]?.displayName ?? 'a colleague';
+        await runStep(steps, 'Page comment', pageId, () =>
+          confluence.addFooterComment('app', pageId, `<p>${onBehalf(who)}Should the retry limit be 3 or 5? Can you confirm before this goes to review?</p>`),
+        );
+      }
     }
   } catch (e) {
     if (isAuthError(e)) throw e;
-    // Confluence is optional for the demo; the Jira issues still work.
+    steps.push({ step: 'Create page', ok: false, error: errMsg(e) }); // Confluence is optional; the Jira issues still work
   }
-  return { created };
+  await deps.repo.setDemo({ ...state });
+  return { created, colleagues: colleagues.map((c) => c.displayName), steps };
 }
 
-export async function removeDemoData(deps: Deps): Promise<{ removed: number }> {
+/**
+ * Demo helper: lets a judge see act 2 and act 3 without waiting days. Owner only, an active handover
+ * only, demo issues only (label baton-demo, listed in settings:demo). Comments come from the app,
+ * marked "Demo:". The Done move and the hand-back run as the owner (a cover's change cannot be made
+ * by the app), and Jira records them like any other change. Every step is reported.
+ */
+export async function simulateWhileAway(
+  deps: Deps,
+  caller: Caller,
+  payload: { id: string },
+): Promise<{ steps: DemoStep[]; ok: number; failed: number; message: string }> {
+  const h = await loadOwned(deps, payload?.id, caller);
+  if (h.status !== 'active') throw new Error('Pass the handover first, then Baton can simulate the time away.');
   const demo = await deps.repo.getDemo();
-  if (!demo) return { removed: 0 };
+  const demoKeys = new Set(demo?.issueKeys ?? []);
+  const items = h.items.filter((i) => i.kind === 'issue' && i.include && i.key && demoKeys.has(i.key));
+  if (!items.length) throw new Error('None of the handed-over issues are Baton demo issues. Load the demo data, hand those issues over, then try again.');
+  const steps: DemoStep[] = [];
+
+  // Fresh state, so a second click does not try to close what is already closed.
+  const fresh = new Map<string, JiraIssue>();
+  const rows = await soft(jira.getIssues('user', items.map((i) => i.key!), { fields: ['status', 'assignee', 'labels'], changelog: false }), [] as JiraIssue[]);
+  for (const x of rows) fresh.set(x.key, x);
+  const live = items.filter((i) => {
+    const f = fresh.get(i.key!)?.fields;
+    return !f || ((f.labels ?? []).includes(DEMO_LABEL) && f.status?.statusCategory?.key !== 'done');
+  });
+  if (!live.length) throw new Error('Every demo issue is already done. Remove the demo data and load it again to repeat the demo.');
+
+  type Item = (typeof items)[number];
+  const used = new Set<string>();
+  const take = (pool: Item[], re?: RegExp): Item | undefined => {
+    const hit = (re ? pool.find((i) => re.test(i.title) && !used.has(i.key!)) : undefined) ?? pool.find((i) => !used.has(i.key!));
+    if (hit) used.add(hit.key!);
+    return hit;
+  };
+  const decided = take(live, /billing webhooks/i) ?? live[0];
+  const asked = take(live) ?? decided;
+  const withCover = live.filter((i) => i.mode === 'assign' && !!i.cover && fresh.get(i.key!)?.fields.assignee?.accountId !== h.owner.accountId);
+  const back = take(withCover) ?? withCover[0];
+  const who = (i: Item): string => i.cover?.displayName ?? demo?.colleagues?.[0]?.displayName ?? 'a colleague';
+
+  // Two or three comments from the app: a decision, a question to the owner, a progress note.
+  await runStep(steps, 'Decision comment', decided.key, () =>
+    jira.addComment('app', decided.key!, doc(p(t(`${onBehalf(who(decided))}Agreed: we'll go with the 3-retry limit.`)))),
+  );
+  await runStep(steps, 'Question to you', asked.key, () =>
+    jira.addComment('app', asked.key!, doc(p(t(onBehalf(who(asked))), mention(h.owner.accountId, h.owner.displayName), t(' can you confirm the date before we tell the customer?')))),
+  );
+  if (back) {
+    await runStep(steps, 'Progress comment', back.key, () =>
+      jira.addComment('app', back.key!, doc(p(t(`${onBehalf(who(back))}First half is done, picking up the rest tomorrow.`)))),
+    );
+  }
+
+  // One issue goes to Done.
+  await runStep(steps, 'Move to Done', decided.key, async () => {
+    const transitions = await jira.getTransitions('user', decided.key!);
+    const done =
+      transitions.find((x) => x.to?.statusCategory?.key === 'done') ?? transitions.find((x) => /^(done|closed|resolved|complete|completed)$/i.test(x.to?.name ?? x.name));
+    if (!done) throw new Error(`${decided.key} has no way to Done from its current status.`);
+    await jira.transitionIssue('user', decided.key!, done.id);
+  });
+
+  // One issue comes back from the cover to the owner.
+  if (back) await runStep(steps, 'Reassign back to you', back.key, () => jira.assignIssue('user', back.key!, h.owner.accountId));
+  else steps.push({ step: 'Reassign back to you', ok: false, error: 'No demo issue is assigned to a cover right now.' });
+
+  const ok = steps.filter((s) => s.ok).length;
+  const failed = steps.length - ok;
+  return {
+    steps,
+    ok,
+    failed,
+    message: failed
+      ? `Simulated ${ok} of ${steps.length} changes. Open the steps for what did not work.`
+      : `Simulated ${ok} changes. Jira events reach the ledger within about 3 minutes; the Welcome back recap reads Jira directly, so it shows them now.`,
+  };
+}
+
+export async function removeDemoData(deps: Deps): Promise<{ removed: number; remaining: string[]; steps: DemoStep[]; message?: string }> {
+  const demo = await deps.repo.getDemo();
+  const steps: DemoStep[] = [];
+  const known = new Map<string, JiraIssue>();
+  const storedKeys = demo?.issueKeys ?? [];
+  if (storedKeys.length) {
+    const found = await runStep(steps, 'Look up demo issues', undefined, () => jira.getIssues('user', storedKeys, { fields: ['labels'], changelog: false }));
+    for (const x of found ?? []) known.set(x.key, x);
+  }
+  // Anything else Baton labelled and the user created (a load that stopped half way, or lost state).
+  const labelled = await runStep(steps, 'Find labelled issues', undefined, () =>
+    jira.searchJql('user', `labels = ${jira.jqlString(DEMO_LABEL)} AND reporter = currentUser()`, { max: 100, fields: ['labels'], changelog: false }),
+  );
+  for (const x of labelled ?? []) known.set(x.key, x);
+
   let removed = 0;
-  const keys = demo.issueKeys ?? [];
-  const issues = keys.length ? await jira.getIssues('user', keys, { fields: ['labels'], changelog: false }) : [];
-  const failed: string[] = [];
-  for (const issue of issues) {
+  const remaining: string[] = [];
+  for (const issue of known.values()) {
     if (!(issue.fields.labels ?? []).includes(DEMO_LABEL)) continue; // only ever delete Baton's demo issues
-    try {
-      await jira.deleteIssue('user', issue.key);
-      removed++;
-    } catch (e) {
-      if (isAuthError(e)) throw e;
+    let gone = await runStep(steps, 'Delete issue', issue.key, () => jira.deleteIssue('user', issue.key).then(() => true as const));
+    if (!gone) {
+      // The failed attempt is recorded above; the app may still be allowed to delete it.
       try {
         await jira.deleteIssue('app', issue.key);
-        removed++;
-      } catch {
-        failed.push(issue.key);
+        gone = true;
+        steps.push({ step: 'Delete issue (as the app)', ok: true, key: issue.key });
+      } catch (e) {
+        if (isAuthError(e)) throw e;
       }
     }
-    await deps.repo.unindexIssue(issue.key);
-  }
-  let pageLeft: string | undefined;
-  if (demo.pageId) {
-    try {
-      await confluence.deletePage('user', demo.pageId);
+    if (gone) {
       removed++;
+      await deps.repo.unindexIssue(issue.key);
+    } else remaining.push(issue.key);
+  }
+  // Stored keys the lookup did not return are already gone (deleted by hand).
+  let pageLeft: string | undefined;
+  if (demo?.pageId) {
+    const pageId = demo.pageId;
+    try {
+      await confluence.deletePage('user', pageId);
+      removed++;
+      steps.push({ step: 'Delete page', ok: true, key: pageId });
     } catch (e) {
       if (isAuthError(e)) throw e;
-      if (!(e instanceof RestError && e.status === 404)) pageLeft = demo.pageId;
+      if (e instanceof RestError && e.status === 404) steps.push({ step: 'Delete page', ok: true, key: pageId });
+      else {
+        pageLeft = pageId;
+        steps.push({ step: 'Delete page', ok: false, key: pageId, error: errMsg(e) });
+      }
     }
   }
-  await deps.repo.setDemo(failed.length || pageLeft ? { issueKeys: failed, pageId: pageLeft, projectKey: demo.projectKey } : undefined);
-  if (failed.length) throw new Error(`Removed ${removed}. Baton could not delete ${failed.join(', ')}; delete them in Jira or ask an admin.`);
-  return { removed };
+  await deps.repo.setDemo(remaining.length || pageLeft ? { ...demo, issueKeys: remaining, pageId: pageLeft } : undefined);
+  const left = [...remaining, ...(pageLeft ? [`page ${pageLeft}`] : [])];
+  return {
+    removed,
+    remaining: left,
+    steps,
+    ...(left.length ? { message: `Removed ${removed}. Baton could not delete ${left.join(', ')}; delete them by hand or ask an admin.` } : {}),
+  };
 }

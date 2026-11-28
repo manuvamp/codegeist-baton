@@ -69,6 +69,24 @@ describe('KvsStore', () => {
     await s.delete('issue:PROJ-1');
     expect(await s.get('issue:PROJ-1')).toBeUndefined();
   });
+
+  it('lists by key prefix across cursor pages (100 per page)', async () => {
+    kvsData.clear();
+    const s = new KvsStore();
+    for (let i = 0; i < 250; i++) await s.set(`ledger:h1:${String(i).padStart(13, '0')}:x`, { i });
+    await s.set('ledger:h2:0000000000000:x', { other: true });
+    const rows = await s.list<{ i: number }>('ledger:h1:');
+    expect(rows).toHaveLength(250);
+    expect(rows[249].value.i).toBe(249);
+    expect(await s.list('nothing:')).toEqual([]);
+  });
+
+  it('keeps all ledger entries when a Repo on KVS appends concurrently', async () => {
+    kvsData.clear();
+    const repo = new Repo(new KvsStore());
+    await Promise.all(Array.from({ length: 20 }, (_, i) => repo.appendLedger('h1', [ledgerEntry({ issueKey: `P-${i}`, at: '2026-12-26T10:00:00.000Z' })])));
+    expect(await repo.readLedger('h1')).toHaveLength(20);
+  });
 });
 
 describe('Rovo actions', () => {

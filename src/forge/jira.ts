@@ -114,6 +114,28 @@ export async function searchUsers(actor: Actor, query: string, max = 10): Promis
     .filter(Boolean);
 }
 
+/** GET /rest/api/3/user/assignable/search: active Atlassian accounts that can be assigned issues in a project (no apps, no customers). */
+export async function assignableUsers(actor: Actor, projectKey: string, max = 20): Promise<Person[]> {
+  const users = await call<JiraUser[]>(actor, 'jira', route`/rest/api/3/user/assignable/search?project=${projectKey}&maxResults=${50}`, `Listing people in ${projectKey}`);
+  return (users ?? [])
+    .filter((u) => (u.accountType ?? 'atlassian') === 'atlassian' && u.active !== false)
+    .slice(0, max)
+    .map((u) => jiraPerson(u)!)
+    .filter(Boolean);
+}
+
+export interface Transition { id: string; name: string; to?: { name?: string; statusCategory?: { key?: string } } }
+
+/** GET /rest/api/3/issue/{key}/transitions: the moves the actor may make now. */
+export async function getTransitions(actor: Actor, key: string): Promise<Transition[]> {
+  const res = await call<{ transitions?: Transition[] }>(actor, 'jira', route`/rest/api/3/issue/${key}/transitions`, `Reading the workflow of ${key}`);
+  return res?.transitions ?? [];
+}
+
+export async function transitionIssue(actor: Actor, key: string, transitionId: string): Promise<void> {
+  await call(actor, 'jira', route`/rest/api/3/issue/${key}/transitions`, `Moving ${key}`, { method: 'POST', body: { transition: { id: transitionId } } });
+}
+
 /** GET /rest/api/3/user/bulk: names for account IDs (Confluence only gives IDs). */
 export async function bulkUsers(actor: Actor, accountIds: string[]): Promise<Map<string, Person>> {
   const map = new Map<string, Person>();

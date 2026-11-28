@@ -79,13 +79,38 @@ export function forgeApiMock() {
 }
 
 export const kvsData = new Map<string, unknown>();
+/** Pages of at most `limit` results; the cursor is the next offset. Mirrors kvs.query().where('key', beginsWith).limit().cursor().getMany(). */
+class FakeQuery {
+  private prefix = '';
+  private max = 10;
+  private from = 0;
+  where(_prop: 'key', cond: { condition: string; value: string }) {
+    this.prefix = cond.value;
+    return this;
+  }
+  limit(n: number) {
+    this.max = n;
+    return this;
+  }
+  cursor(c: string) {
+    this.from = Number(c);
+    return this;
+  }
+  async getMany<T>() {
+    const keys = [...kvsData.keys()].filter((k) => k.startsWith(this.prefix)).sort();
+    const page = keys.slice(this.from, this.from + this.max);
+    const next = this.from + this.max;
+    return { results: page.map((key) => ({ key, value: structuredClone(kvsData.get(key)) as T })), nextCursor: next < keys.length ? String(next) : undefined };
+  }
+}
 export function forgeKvsMock() {
   const kvs = {
     get: async (k: string) => (kvsData.has(k) ? structuredClone(kvsData.get(k)) : undefined),
     set: async (k: string, v: unknown) => void kvsData.set(k, structuredClone(v)),
     delete: async (k: string) => void kvsData.delete(k),
+    query: () => new FakeQuery(),
   };
-  return { kvs, default: kvs };
+  return { kvs, default: kvs, WhereConditions: { beginsWith: (value: string) => ({ condition: 'BEGINS_WITH', value }) } };
 }
 
 // ------------------------------------------------------------------ fixtures

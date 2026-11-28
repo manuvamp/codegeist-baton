@@ -49,11 +49,11 @@ export function pageHandoverComment(item: WorkItem, h: Handover, pageUrl?: strin
 export function thanksComment(h: Handover, item: WorkItem): AdfDoc
 export function returnedStatusHtml(h: Handover, today: ISODate): string
 // store.ts
-export interface Store { get<T>(key: string): Promise<T | undefined>; set<T>(key: string, value: T): Promise<void>; delete(key: string): Promise<void> }
+export interface Store { get<T>(key: string): Promise<T | undefined>; set<T>(key: string, value: T): Promise<void>; delete(key: string): Promise<void>; list<T>(prefix: string): Promise<{ key: string; value: T }[]> } // list: every key starting with prefix, all pages, key order
 export class MemoryStore implements Store {}
 // repo.ts
 export interface OwnerIndex { draftId?: string; activeId?: string; history: string[] }
-export interface DemoState { issueKeys: string[]; pageId?: string; projectKey?: string }
+export interface DemoState { issueKeys: string[]; pageId?: string; projectKey?: string; colleagues?: Person[] }
 export class Repo {
   constructor(store: Store, idGen?: () => string)
   newId(): string
@@ -68,8 +68,8 @@ export class Repo {
   indexIssue(issueKey: string, handoverId: string): Promise<void>
   unindexIssue(issueKey: string): Promise<void>
   handoverForIssue(issueKey: string): Promise<Handover | undefined>
-  appendLedger(handoverId: string, entries: LedgerEntry[]): Promise<void> // 200 per chunk
-  readLedger(handoverId: string): Promise<LedgerEntry[]>
+  appendLedger(handoverId: string, entries: LedgerEntry[]): Promise<void> // one KVS key per entry: ledger:<id>:<at ms, 13 digits>:<random>; safe for concurrent appends
+  readLedger(handoverId: string): Promise<LedgerEntry[]>   // lists by prefix, sorted by at
   getDemo(): Promise<DemoState | undefined>
   setDemo(d: DemoState | undefined): Promise<void>
 }
@@ -79,4 +79,4 @@ export class Repo {
 React + Vite + TypeScript app, built to `static/app/dist`. Talks to the backend only through `@forge/bridge` `invoke` and `rovo`, wrapped in `static/app/src/api.ts` so that `npm run dev` uses a mock backend (`static/app/src/mock/*`) with realistic data. May import types from `../../src/core/types` (type-only imports).
 
 ## Builder C: Forge layer (`manifest.yml`, `src/index.ts`, `src/forge/**`, `prompts/**`, `skills/**`, `test/forge/**`)
-Resolvers, Rovo actions, triggers, KVS store adapter (`src/forge/kvsStore.ts` implementing `Store`), REST clients, demo data. Calls only the exports above from `src/core`.
+Resolvers, Rovo actions, triggers, KVS store adapter (`src/forge/kvsStore.ts` implementing `Store`, `list` via `kvs.query().where('key', WhereConditions.beginsWith(prefix)).limit(100)` with `nextCursor`), REST clients, demo data. Demo resolvers (`src/forge/service.ts`): `loadDemoData({ projectKey, spaceId? })` -> `{ created, colleagues, steps }`; `removeDemoData()` -> `{ removed, remaining, steps, message? }`; `simulateWhileAway({ id })` -> `{ steps, ok, failed, message }` where `DemoStep = { step: string; ok: boolean; key?: string; error?: string }` (owner only, active handover, demo issues only; see DESIGN "Demo data"). Calls only the exports above from `src/core`.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ITEMS_PER_CHUNK, LEDGER_PER_CHUNK, Repo } from '../src/core/repo';
+import { ITEMS_PER_CHUNK, Repo } from '../src/core/repo';
 import { MemoryStore } from '../src/core/store';
 import type { Handover, LedgerEntry } from '../src/core/types';
 import { item, scenarioHandover } from './fixtures/recap/scenario';
@@ -108,23 +108,44 @@ describe('Repo', () => {
     expect(await repo.handoverForIssue('PAY-12')).toBeUndefined();
   });
 
-  it('appends the ledger in chunks of 200 and reads it back in order', async () => {
+  it('writes one key per ledger entry and reads them back ordered by at', async () => {
     const store = new MemoryStore();
     const repo = new Repo(store);
     expect(await repo.readLedger('h1')).toEqual([]);
     await repo.appendLedger('h1', []);
     expect(store.keys()).toEqual([]);
-    await repo.appendLedger('h1', entries(150));
-    await repo.appendLedger('h1', entries(120, 150));
-    await repo.appendLedger('h1', entries(1, 270));
-    expect(await store.get('ledgermeta:h1')).toEqual({ chunks: 2, count: 271 });
-    expect((await store.get<unknown[]>('ledger:h1:0'))!.length).toBe(LEDGER_PER_CHUNK);
-    expect((await store.get<unknown[]>('ledger:h1:1'))!.length).toBe(71);
+    const late = { ...entries(1)[0], issueKey: 'LATE', at: '2026-12-25T00:00:00.000Z' };
+    const early = { ...entries(1)[0], issueKey: 'EARLY', at: '2026-12-24T00:00:00.000Z' };
+    await repo.appendLedger('h1', [late]);
+    await repo.appendLedger('h1', [early]);
+    await repo.appendLedger('h12', [{ ...early, handoverId: 'h12', issueKey: 'OTHER' }]);
+    expect(store.keys().filter((k) => k.startsWith('ledger:h1:'))).toHaveLength(2);
+    expect(store.keys().find((k) => k.startsWith('ledger:h1:'))).toMatch(/^ledger:h1:\d{13}:[a-z0-9]+$/);
+    expect((await repo.readLedger('h1')).map((e) => e.issueKey)).toEqual(['EARLY', 'LATE']);
+    expect((await repo.readLedger('h12')).map((e) => e.issueKey)).toEqual(['OTHER']);
+  });
+
+  it('keeps every entry when appends run at the same time', async () => {
+    const store = new MemoryStore();
+    const repo = new Repo(store);
+    // Two events at the very same millisecond, 20 appends in flight at once.
+    const same = '2026-12-24T10:00:00.000Z';
+    await Promise.all(Array.from({ length: 20 }, (_, i) => repo.appendLedger('h1', [{ handoverId: 'h1', issueKey: `P-${i}`, type: 'commented', at: i < 10 ? same : `2026-12-24T10:00:${String(i).padStart(2, '0')}.000Z` }])));
     const all = await repo.readLedger('h1');
-    expect(all.map((e) => e.issueKey)).toEqual(Array.from({ length: 271 }, (_, i) => `P-${i}`));
-    await repo.appendLedger('h1', entries(400, 271));
-    expect(await store.get('ledgermeta:h1')).toEqual({ chunks: 4, count: 671 });
-    expect((await repo.readLedger('h1')).length).toBe(671);
+    expect(all).toHaveLength(20);
+    expect(new Set(all.map((e) => e.issueKey)).size).toBe(20);
+    const times = all.map((e) => Date.parse(e.at));
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+    expect(store.keys()).toHaveLength(20);
+  });
+
+  it('lists keys by prefix in key order', async () => {
+    const s = new MemoryStore();
+    await s.set('a:2', 2);
+    await s.set('a:1', 1);
+    await s.set('b:1', 3);
+    expect(await s.list<number>('a:')).toEqual([{ key: 'a:1', value: 1 }, { key: 'a:2', value: 2 }]);
+    expect(await s.list('zzz')).toEqual([]);
   });
 
   it('stores and clears demo state', async () => {

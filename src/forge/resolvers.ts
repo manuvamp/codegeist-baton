@@ -20,6 +20,7 @@ import {
   removeDemoData,
   runPass,
   runTakeBack,
+  simulateWhileAway,
   siteUrlFor,
   type Caller,
   type Deps,
@@ -150,6 +151,10 @@ export function createHandlers(deps: Deps = defaultDeps()): Record<string, Handl
 
     async removeDemoData() {
       return removeDemoData(deps);
+    },
+
+    async simulateWhileAway(payload: { id: string }, caller) {
+      return simulateWhileAway(deps, caller, payload);
     },
 
     async listProjects() {

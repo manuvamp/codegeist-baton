@@ -121,22 +121,26 @@ Action handlers identify the caller from the invocation context (`context.princi
 | `recap` | `{ id }` | `Recap` |
 | `takeBack` | `{ id, itemIds?: string[] }` | `{ handover: Handover, results: PassResult[] }` |
 | `issueBrief` | `{ issueKey }` | `IssueBrief \| null` |
-| `loadDemoData` | `{ projectKey, spaceId? }` | `{ created: string[] }` |
-| `removeDemoData` | none | `{ removed: number }` |
+| `loadDemoData` | `{ projectKey, spaceId? }` | `{ created: string[], colleagues: string[], steps: DemoStep[] }` |
+| `removeDemoData` | none | `{ removed: number, remaining: string[], steps: DemoStep[], message?: string }` (never throws for a partial failure; `remaining` lists what is left) |
+| `simulateWhileAway` | `{ id }` (an active handover of the caller; demo issues only) | `{ steps: DemoStep[], ok: number, failed: number, message: string }` |
 | `listProjects` | none | `{ key, name }[]` projects where the user can create issues |
 | `discardDraft` | `{ id }` | `{ ok: true }` |
 Errors: resolvers throw `Error` with a user-readable message; the UI shows it in a banner.
 
 ## Demo data (one click, honest)
-`loadDemoData` creates, in a project the user picks: 8 issues labelled `baton-demo`, assigned to the user, with varied priority, due dates relative to today (overdue, due before leave, due during a 12-day leave starting in 3 days, no due date), one `blocks` link, comments that ask the user a question (posted by the app account, text starts "Demo:"), and one Confluence page owned by the user with an open footer comment. `removeDemoData` deletes issues with label `baton-demo` created by the app and the demo page. Demo comments are visibly marked "Demo:" so nothing pretends to be a real colleague.
+The real demo site has about 10 seeded people and the owner has no issues and no pages, so demo data brings its own colleagues. `loadDemoData` picks 2-3 active `atlassian` accounts other than the caller from `GET /rest/api/3/user/assignable/search?project=<KEY>` (no apps, no inactive accounts) and, in the project the user picks, creates 8 issues labelled `baton-demo` as the user. Each is first assigned to a colleague, then reassigned to the user, so the changelog shows a real previous assignee (which drives cover suggestions). Priority varies; due dates are relative to today: overdue, due before a leave starting in 3 days, due during a 12-day leave, none. One `blocks` link joins two demo issues. Question comments are posted by the app (`asApp`), start with "Demo: (on behalf of <colleague>)" and carry a real ADF mention of the user, so `isWaitingOnOwner` fires. A Confluence page "Demo: Checkout retry design", created by the user in a space they can create in (the one they pick, else the first), gets one open footer comment from the app, also marked "Demo:". Nothing pretends to be a real colleague. If there are no colleagues, issues are simply assigned to the user. Every step is attempted on its own and reported in `steps` (`{ step, ok, key?, error? }`), so a half-loaded demo is visible.
+`removeDemoData` deletes the issues by stored keys plus any issue labelled `baton-demo` that the user reported, and the page, and keeps in `settings:demo` whatever it could not delete.
+`simulateWhileAway` (owner only, active handover only, demo issues only) lets a judge see acts 2 and 3 without waiting: the app posts a decision comment ("Agreed: we'll go with the 3-retry limit.") and a question that mentions the owner, plus a progress note, as "Demo:" comments; one demo issue moves to Done and one is reassigned from the cover back to the owner, both as the owner. The recap reads Jira directly, so it shows these at once. The ledger gets them from the Jira events within about 3 minutes, unless the platform's `ignoreSelf` filter also drops changes the app makes on the user's behalf (not verifiable offline); app comments never reach the ledger because `ignoreSelf` is on.
 
 ## Storage keys (KVS)
 - `handover:<id>`: `Handover` (items included; keep under 200 items; values over 200 KB are split into `handover:<id>:items:<n>` by the store layer).
 - `owner:<accountId>`: `{ draftId?, activeId?, history: string[] }`
 - `cover:<accountId>`: `string[]` handover ids (active only)
 - `issue:<KEY>`: `{ handoverId }`
-- `ledger:<handoverId>:<chunk>`: `LedgerEntry[]` (200 per chunk), `ledgermeta:<handoverId>`: `{ chunks, count }`
-- `settings:demo`: `{ issueKeys: string[], pageId?: string }`
+- `ledger:<handoverId>:<at epoch ms, 13 digits>:<random>`: one `LedgerEntry` per key, written once and never read back to modify, so two Jira events for the same handover arriving together cannot overwrite each other. `readLedger` lists by prefix (`Store.list`, KVS query `beginsWith`, 100 per page with cursor) and sorts by `at`.
+- `settings:demo`: `{ issueKeys: string[], pageId?: string, projectKey?: string, colleagues?: Person[] }`
+- Read-modify-write is kept for `owner:`, `cover:` and `issue:` keys because they are written only from one user's own actions (pass, take back, draft edits), never from concurrent Jira events.
 
 ## UI design direction
 Atlassian Design System tokens (`@atlaskit/tokens`) and a few `@atlaskit` components; light and dark both work. Calm, document-like, generous whitespace. A baton-orange accent (`#F5A524`-ish, as a token override) used sparingly for the "Pass the baton" action and the risk "high" chip. Every item card reads in one glance: risk chip, key and title, signal chips with reasons, three lines, cover picker with the reason, mode switch. The recap reads like a letter: "Welcome back, Manu." then the sections. Empty states teach (e.g. "Nothing waiting on you. Load demo data to try Baton.").

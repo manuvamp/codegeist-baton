@@ -18,7 +18,8 @@ modules:
   rovo:agent:
     - key: baton-agent
       name: Baton
-      description: Writes the state of play for your handover, briefs your cover, and catches you up when you are back.
+      description: Writes the state of play for your handover, briefs your cover, and
+        catches you up when you are back.
       prompt: resource:agent-prompt;agent.md
       conversationStarters:
         - Write the state of play for my handover
@@ -42,9 +43,10 @@ modules:
       function: get-handover-draft-fn
       actionVerb: GET
       description: >
-        Returns the caller's handover draft from Baton: each work item with its id, risk, signals,
-        facts (status, due date, last activity, open question, blockers, recent comments), chosen
-        cover and current three lines. Call this before writing a state of play.
+        Returns the caller's handover draft from Baton: each work item with its
+        id, risk, signals, facts (status, due date, last activity, open
+        question, blockers, recent comments), chosen cover and current three
+        lines. Call this before writing a state of play.
       inputs:
         handoverId:
           title: Handover ID
@@ -56,8 +58,9 @@ modules:
       function: save-state-of-play-fn
       actionVerb: UPDATE
       description: >
-        Saves the state of play you wrote into the caller's own Baton handover draft (Baton storage
-        only; nothing in Jira or Confluence changes). The owner reviews it in Baton before passing.
+        Saves the state of play you wrote into the caller's own Baton handover
+        draft (Baton storage only; nothing in Jira or Confluence changes). The
+        owner reviews it in Baton before passing.
       inputs:
         handoverId:
           title: Handover ID
@@ -68,28 +71,33 @@ modules:
           title: Items JSON
           type: string
           required: true
-          description: 'JSON array of {"id","stands","waitingOn","next","riskNote"} using the item ids from get-handover-draft. Each line under 140 characters.'
+          description: 'JSON array of {"id","stands","waitingOn","next","riskNote"} using
+            the item ids from get-handover-draft. Each line under 140
+            characters.'
     - key: get-handover
       name: Get my handovers
       function: get-handover-fn
       actionVerb: GET
       description: >
-        Summarises the caller's draft or active handover (dates, item count, covers, page link) and
-        every handover the caller is covering for someone else.
+        Summarises the caller's draft or active handover (dates, item count,
+        covers, page link) and every handover the caller is covering for someone
+        else.
     - key: whats-waiting-on-me
       name: What is waiting on me
       function: whats-waiting-on-me-fn
       actionVerb: GET
       description: >
-        Live list of Jira issues where someone is waiting on the caller (an unanswered question or
-        mention) and the caller's pending Jira Service Management approvals.
+        Live list of Jira issues where someone is waiting on the caller (an
+        unanswered question or mention) and the caller's pending Jira Service
+        Management approvals.
     - key: changes-since
       name: Changes since
       function: changes-since-fn
       actionVerb: GET
       description: >
-        What happened to handed-over work since a date: status changes, comments, reassignments,
-        due date and priority changes, for the caller's own handover and for handovers they cover.
+        What happened to handed-over work since a date: status changes,
+        comments, reassignments, due date and priority changes, for the caller's
+        own handover and for handovers they cover.
       inputs:
         since:
           title: Since
@@ -101,8 +109,9 @@ modules:
       function: get-issue-brief-fn
       actionVerb: GET
       description: >
-        Everything needed to pick up one Jira issue: who handed it to whom and when, the state of play
-        written at handover, what changed since, its current status, and the last five comments.
+        Everything needed to pick up one Jira issue: who handed it to whom and
+        when, the state of play written at handover, what changed since, its
+        current status, and the last five comments.
       inputs:
         issueKey:
           title: Issue key
@@ -114,14 +123,16 @@ modules:
       function: get-recap-fn
       actionVerb: GET
       description: >
-        The "While you were out" recap for the caller's handover: waiting on you, came back to you,
-        decisions with quotes, closed, still with the cover, and quiet items.
+        The "While you were out" recap for the caller's handover: waiting on
+        you, came back to you, decisions with quotes, closed, still with the
+        cover, and quiet items.
       inputs:
         handoverId:
           title: Handover ID
           type: string
           required: false
-          description: The handover id. Leave empty to use the caller's active or latest handover.
+          description: The handover id. Leave empty to use the caller's active or latest
+            handover.
 
   rovo:skill:
     - key: baton-handover
@@ -213,24 +224,11 @@ permissions:
       - unsafe-inline
 
 app:
-  id: ari:cloud:ecosystem::app/00000000-0000-4000-8000-000000000000 # placeholder (valid UUID v4 shape so forge lint runs); replaced by forge register
+  id: ari:cloud:ecosystem::app/d6057963-94ba-4612-87e2-4b8c3ff3a1c5
   runtime:
     name: nodejs24.x
-  # Jira is where Baton is installed; Confluence is connected to the same installation so
-  # requestConfluence works and KVS is shared (see docs/research/forge-platform.md, "Verified during build").
   compatibility:
     jira:
       required: true
     confluence:
       required: false
-  # app.rovo is required for rovo:skill / rovo:mcp from 2027-01-05, but Forge CLI 14.2 and the
-  # newest published @forge/manifest (13.9.1, 13.9.2-next.1) reject it ("app should NOT have
-  # additional property 'rovo'"). Uncomment once `forge lint` accepts it:
-  # rovo:
-  #   tag: baton
-  #   description: Work handover for Jira and Confluence. State of play, ledger, recap.
-  #   keywords:
-  #     - handover
-  #     - leave
-  #     - recap
-  #     - cover

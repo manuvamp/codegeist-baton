@@ -1,0 +1,167 @@
+{
+  "handoverId": "h1",
+  "owner": {
+    "accountId": "u-manu",
+    "displayName": "Manu Parasuraman"
+  },
+  "period": {
+    "start": "2026-12-23",
+    "end": "2027-01-04"
+  },
+  "headline": "While you were out (Dec 23, 2026 to Jan 4): 1 closed, 2 decisions, 1 came back to you, 4 waiting on you.",
+  "waitingOnYou": [
+    {
+      "itemId": "issue:PAY-15",
+      "key": "PAY-15",
+      "title": "Update API rate limits for partners",
+      "url": "https://acme.atlassian.net/browse/PAY-15",
+      "text": "Lee asked you on Jan 2: \"Can you confirm the new API limits before we tell partners?\"",
+      "actor": {
+        "accountId": "u-lee",
+        "displayName": "Lee Chen"
+      },
+      "at": "2027-01-02T10:30:00.000Z"
+    },
+    {
+      "key": "OPS-3",
+      "title": "Q1 capacity plan",
+      "url": "https://acme.atlassian.net/browse/OPS-3",
+      "text": "Arjun asked you on Dec 31, 2026: \"Are we OK to drop the old region in Q1?\"",
+      "actor": {
+        "accountId": "u-arjun",
+        "displayName": "Arjun Rao"
+      },
+      "at": "2026-12-31T10:00:00.000Z"
+    },
+    {
+      "itemId": "approval:PAY-7:1",
+      "key": "PAY-7",
+      "title": "Access request: production database",
+      "url": "https://acme.atlassian.net/browse/PAY-7",
+      "text": "Arjun is waiting for your approval since Dec 19, 2026.",
+      "actor": {
+        "accountId": "u-arjun",
+        "displayName": "Arjun Rao"
+      },
+      "at": "2026-12-19T09:00:00.000Z"
+    },
+    {
+      "key": "PAY-40",
+      "title": "Chargeback dispute for order 1182",
+      "url": "https://acme.atlassian.net/browse/PAY-40",
+      "text": "Sam assigned it to you on Jan 2.",
+      "actor": {
+        "accountId": "u-sam",
+        "displayName": "Sam Ortiz"
+      },
+      "at": "2027-01-02T08:00:00.000Z"
+    }
+  ],
+  "cameBack": [
+    {
+      "itemId": "issue:PAY-21",
+      "key": "PAY-21",
+      "title": "Fraud rule review for Q1",
+      "url": "https://acme.atlassian.net/browse/PAY-21",
+      "text": "Lee assigned it back to you on Jan 3.",
+      "actor": {
+        "accountId": "u-lee",
+        "displayName": "Lee Chen"
+      },
+      "at": "2027-01-03T17:40:00.000Z"
+    }
+  ],
+  "decided": [
+    {
+      "itemId": "issue:PAY-12",
+      "key": "PAY-12",
+      "title": "Payment retries fail for EU cards",
+      "url": "https://acme.atlassian.net/browse/PAY-12",
+      "text": "Priya wrote on Dec 29, 2026: \"Agreed with him: we'll go with three retries and an idempotency key.\"",
+      "actor": {
+        "accountId": "u-priya",
+        "displayName": "Priya Sharma"
+      },
+      "at": "2026-12-29T15:00:00.000Z",
+      "quote": "Agreed with him: we'll go with three retries and an idempotency key."
+    },
+    {
+      "itemId": "issue:PAY-27",
+      "key": "PAY-27",
+      "title": "Checkout latency dashboard",
+      "url": "https://acme.atlassian.net/browse/PAY-27",
+      "text": "Arjun wrote on Dec 28, 2026: \"The SRE team signed off on a p95 target of 800 ms.\"",
+      "actor": {
+        "accountId": "u-arjun",
+        "displayName": "Arjun Rao"
+      },
+      "at": "2026-12-28T12:00:00.000Z",
+      "quote": "The SRE team signed off on a p95 target of 800 ms."
+    }
+  ],
+  "closed": [
+    {
+      "itemId": "issue:PAY-12",
+      "key": "PAY-12",
+      "title": "Payment retries fail for EU cards",
+      "url": "https://acme.atlassian.net/browse/PAY-12",
+      "text": "Priya closed it on Dec 30, 2026.",
+      "actor": {
+        "accountId": "u-priya",
+        "displayName": "Priya Sharma"
+      },
+      "at": "2026-12-30T11:00:00.000Z"
+    }
+  ],
+  "stillWithCover": [
+    {
+      "itemId": "issue:PAY-27",
+      "key": "PAY-27",
+      "title": "Checkout latency dashboard",
+      "url": "https://acme.atlassian.net/browse/PAY-27",
+      "text": "Arjun commented on Dec 28, 2026.",
+      "actor": {
+        "accountId": "u-arjun",
+        "displayName": "Arjun Rao"
+      },
+      "at": "2026-12-28T12:00:00.000Z"
+    },
+    {
+      "itemId": "issue:PAY-18",
+      "key": "PAY-18",
+      "title": "Refund report export to CSV",
+      "url": "https://acme.atlassian.net/browse/PAY-18",
+      "text": "Lee reassigned it to Sam on Dec 29, 2026.",
+      "actor": {
+        "accountId": "u-lee",
+        "displayName": "Lee Chen"
+      },
+      "at": "2026-12-29T09:15:00.000Z"
+    }
+  ],
+  "quiet": [
+    {
+      "itemId": "issue:PAY-24",
+      "key": "PAY-24",
+      "title": "Clean up stale feature flags",
+      "url": "https://acme.atlassian.net/browse/PAY-24",
+      "text": "Nothing has happened since you handed it over on Dec 22, 2026; Priya still has it.",
+      "actor": {
+        "accountId": "u-priya",
+        "displayName": "Priya Sharma"
+      }
+    },
+    {
+      "itemId": "issue:PAY-30",
+      "key": "PAY-30",
+      "title": "Webhook signature docs <draft> & \"examples\"",
+      "url": "https://acme.atlassian.net/browse/PAY-30",
+      "text": "Nothing has happened since you handed it over on Dec 22, 2026.",
+      "actor": {
+        "accountId": "u-manu",
+        "displayName": "Manu Parasuraman"
+      }
+    }
+  ],
+  "generatedAt": "2027-01-04T08:00:00.000Z"
+}

@@ -1,0 +1,56 @@
+{
+  "manu": {
+    "accountId": "u-manu",
+    "displayName": "Manu Parasuraman",
+    "accountType": "atlassian",
+    "active": true,
+    "avatarUrls": {
+      "48x48": "https://avatar.example/u-manu.png"
+    }
+  },
+  "priya": {
+    "accountId": "u-priya",
+    "displayName": "Priya Shah",
+    "accountType": "atlassian",
+    "active": true,
+    "avatarUrls": {
+      "48x48": "https://avatar.example/u-priya.png"
+    }
+  },
+  "arjun": {
+    "accountId": "u-arjun",
+    "displayName": "Arjun Mehta",
+    "accountType": "atlassian",
+    "active": true,
+    "avatarUrls": {
+      "48x48": "https://avatar.example/u-arjun.png"
+    }
+  },
+  "lee": {
+    "accountId": "u-lee",
+    "displayName": "Lee Wong",
+    "accountType": "atlassian",
+    "active": true,
+    "avatarUrls": {
+      "48x48": "https://avatar.example/u-lee.png"
+    }
+  },
+  "bot": {
+    "accountId": "u-bot",
+    "displayName": "Acme Deploy Bot",
+    "accountType": "app",
+    "active": true,
+    "avatarUrls": {
+      "48x48": "https://avatar.example/u-bot.png"
+    }
+  },
+  "sam": {
+    "accountId": "u-sam",
+    "displayName": "Sam Old",
+    "accountType": "atlassian",
+    "active": false,
+    "avatarUrls": {
+      "48x48": "https://avatar.example/u-sam.png"
+    }
+  }
+}

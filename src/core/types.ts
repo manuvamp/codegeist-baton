@@ -162,6 +162,7 @@ export interface LedgerEntry {
   actor?: Person;
   from?: string;
   to?: string;
+  toId?: string; // assignee changes: accountId of the new assignee (added by builder A2)
   excerpt?: string; // comment excerpt, <= 300 chars
   mentionsOwner?: boolean;
 }

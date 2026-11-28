@@ -1,0 +1,122 @@
+[
+  {
+    "id": "5001",
+    "title": "Payments runbook",
+    "spaceKey": "ENG",
+    "url": "https://acme.atlassian.net/wiki/spaces/ENG/pages/5001/Payments+runbook",
+    "ownerId": "u-manu",
+    "authorId": "u-manu",
+    "createdAt": "2026-09-01T09:00:00.000Z",
+    "lastEditedBy": {
+      "accountId": "u-lee",
+      "displayName": "Lee Wong",
+      "avatarUrl": "https://avatar.example/u-lee.png"
+    },
+    "lastEditedAt": "2026-12-14T15:00:00.000Z",
+    "recentEditors": [
+      {
+        "person": {
+          "accountId": "u-lee",
+          "displayName": "Lee Wong",
+          "avatarUrl": "https://avatar.example/u-lee.png"
+        },
+        "at": "2026-12-14T15:00:00.000Z"
+      },
+      {
+        "person": {
+          "accountId": "u-priya",
+          "displayName": "Priya Shah",
+          "avatarUrl": "https://avatar.example/u-priya.png"
+        },
+        "at": "2026-12-09T11:00:00.000Z"
+      }
+    ],
+    "openFooterComments": 2,
+    "openInlineComments": 1,
+    "comments": [
+      {
+        "by": {
+          "accountId": "u-lee",
+          "displayName": "Lee Wong",
+          "avatarUrl": "https://avatar.example/u-lee.png"
+        },
+        "at": "2026-12-14T15:05:00.000Z",
+        "excerpt": "Can we document the failover steps?"
+      },
+      {
+        "by": {
+          "accountId": "u-priya",
+          "displayName": "Priya Shah",
+          "avatarUrl": "https://avatar.example/u-priya.png"
+        },
+        "at": "2026-12-09T11:10:00.000Z",
+        "excerpt": "The on-call rota link is out of date."
+      }
+    ],
+    "tasks": [
+      {
+        "id": "t1",
+        "text": "Update the on-call rota",
+        "due": "2026-12-22",
+        "assigneeId": "u-manu"
+      },
+      {
+        "id": "t2",
+        "text": "Review the alert thresholds",
+        "assigneeId": "u-priya"
+      }
+    ]
+  },
+  {
+    "id": "5002",
+    "title": "Onboarding guide",
+    "spaceKey": "HR",
+    "url": "https://acme.atlassian.net/wiki/spaces/HR/pages/5002/Onboarding+guide",
+    "authorId": "u-manu",
+    "createdAt": "2026-08-12T09:00:00.000Z",
+    "lastEditedBy": {
+      "accountId": "u-priya",
+      "displayName": "Priya Shah",
+      "avatarUrl": "https://avatar.example/u-priya.png"
+    },
+    "lastEditedAt": "2026-12-10T10:00:00.000Z",
+    "recentEditors": [
+      {
+        "person": {
+          "accountId": "u-priya",
+          "displayName": "Priya Shah",
+          "avatarUrl": "https://avatar.example/u-priya.png"
+        },
+        "at": "2026-12-10T10:00:00.000Z"
+      }
+    ],
+    "openFooterComments": 0,
+    "openInlineComments": 0
+  },
+  {
+    "id": "5003",
+    "title": "Infra cost review",
+    "spaceKey": "ENG",
+    "url": "https://acme.atlassian.net/wiki/spaces/ENG/pages/5003/Infra+cost+review",
+    "ownerId": "u-priya",
+    "authorId": "u-priya",
+    "lastEditedBy": {
+      "accountId": "u-arjun",
+      "displayName": "Arjun Mehta",
+      "avatarUrl": "https://avatar.example/u-arjun.png"
+    },
+    "lastEditedAt": "2026-12-15T10:00:00.000Z",
+    "recentEditors": [
+      {
+        "person": {
+          "accountId": "u-arjun",
+          "displayName": "Arjun Mehta",
+          "avatarUrl": "https://avatar.example/u-arjun.png"
+        },
+        "at": "2026-12-15T10:00:00.000Z"
+      }
+    ],
+    "openFooterComments": 4,
+    "openInlineComments": 0
+  }
+]

@@ -1,0 +1,24 @@
+{
+  "assigned": [
+    "ACME-101",
+    "ACME-102",
+    "ACME-103",
+    "ACME-104",
+    "ACME-106",
+    "ACME-108",
+    "ACME-110"
+  ],
+  "waiting": [
+    "ACME-102",
+    "ACME-105",
+    "ACME-109"
+  ],
+  "due": [
+    "ACME-102",
+    "ACME-105"
+  ],
+  "approvals": [
+    "ACME-102",
+    "ACME-107"
+  ]
+}

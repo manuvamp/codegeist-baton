@@ -465,3 +465,56 @@ modules:
 - https://support.atlassian.com/rovo/docs/agents-in-automations/
 - https://support.atlassian.com/studio/docs/best-practices-to-automate-agents-safely/
 - Community: threads 85234 (FRGE-1601), 104088 (MCP asUser consent bug), 104157 (Rovo absent on dev bundle), 99597 (rovo.open in modal)
+
+---
+
+## Verified during build (2026-11-28, Forge layer builder)
+
+### Confluence from a Jira-installed app: declare multi-app compatibility (decision)
+- Decision: `app.compatibility: { jira: { required: true }, confluence: { required: false } }` in `manifest.yml`. Baton installs into Jira; Confluence is connected to the same installation. Sources: https://developer.atlassian.com/platform/forge/app-compatibility/ ("The required Atlassian app governs the processes of installation, upgrade, and uninstallation"; "it can be connected to those optional Atlassian apps after it has been installed in the required Atlassian app"; only Jira and Confluence, one required; single site; Marketplace listing only as paid apps, which does not matter for a shared install link) and https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/ (for cross-product access it points to App compatibility).
+- Why not two plain installs: without `compatibility`, a Jira install and a Confluence install are separate installations with separate KVS. Community report: MCP tool calls ran in the Confluence installation and saw empty KVS; adding the `compatibility` block (Jira required, Confluence optional) fixed it and both contexts saw the same keys: https://community.developer.atlassian.com/t/rovo-mcp-tool-calls-run-in-the-confluence-installation-so-forge-storage-written-by-jira-modules-is-empty/104127 (fix confirmed by the reporter; the replier is not marked as staff). Older threads: cross-product calls fail with 403 "The app is not installed on this instance" unless the app is installed in both products on the same site: https://community.developer.atlassian.com/t/errormessages-the-app-is-not-installed-on-this-instance/67085 and https://community.developer.atlassian.com/t/api-v2-update-page-code-403-message-the-app-is-not-installed-on-this-instance/68122 .
+- Install order (developer): `forge install` (goes to the required app, Jira), then `forge install -p confluence` for the same site (the tutorial uses `forge install -p jira` for the mirror case: https://developer.atlassian.com/platform/forge/add-support-for-jira-as-an-optional-atlassian-app/). Customers and admins connect optional apps "via Atlassian Administration" (https://developer.atlassian.com/platform/forge/migrating-a-forge-app-to-support-multiple-atlassian-apps/); the exact menu path, and whether the shared install link offers Confluence too, are UNVERIFIED. Test on the demo site before writing the judge steps.
+- If Confluence is not connected: gather reports `confluence_page` and `confluence_task` as "Confluence is not reachable from Baton on this site. Connect Baton to Confluence to include pages and tasks."; `pass` records the page step as failed with the HTTP status and still does every Jira step; `listSpaces` throws a plain message.
+- Storage: Part 1 of the tutorial says "app data won't be shared between separate Atlassian apps, sites, or Forge environments" (https://developer.atlassian.com/platform/forge/build-an-app-compatible-with-confluence-and-jira/). That one multi-app installation shares KVS between its Jira and Confluence contexts is confirmed only by the community thread above: check on the first deploy by calling an MCP tool after saving a draft from the Jira page.
+
+### Endpoint scopes, checked in the official OpenAPI specs (`x-atlassian-oauth2-scopes`)
+Specs fetched 2026-11-28: https://developer.atlassian.com/cloud/jira/platform/swagger-v3.v3.json , https://dac-static.atlassian.com/cloud/confluence/openapi-v2.v3.json , https://developer.atlassian.com/cloud/confluence/swagger.v3.json .
+
+| Endpoint (Baton use) | Classic scope ("Current") | Granular |
+|---|---|---|
+| POST /rest/api/3/search/jql (gather, recap) | read:jira-work | read:issue-details:jira, ... |
+| POST /rest/api/3/issue/bulkfetch (items by key) | read:jira-work | read:issue:jira, read:issue.changelog:jira, ... |
+| POST /rest/api/3/issue/{key}/comment | write:jira-work | write:comment:jira, ... |
+| PUT /rest/api/3/issue/{key}/assignee | write:jira-work | write:issue:jira |
+| POST /rest/api/3/issue/{key}/watchers | write:jira-work | write:issue.watcher:jira (UNVERIFIED above; the classic scope covers it) |
+| GET/PUT/DELETE /rest/api/3/issue/{key}/properties/{prop} | read:jira-work / write:jira-work | read/write/delete:issue.property:jira |
+| GET /rest/api/3/user/search, /user/bulk, /myself | read:jira-user | read:user:jira, ... |
+| GET /rest/api/3/project/search?action=create | read:jira-work | read:project:jira, ... |
+| GET /rest/api/3/issue/createmeta/{project}/issuetypes | read:jira-work | read:issue-meta:jira, ... |
+| POST /rest/api/3/issue, POST /rest/api/3/issueLink, DELETE /rest/api/3/issue/{key} (demo data) | write:jira-work | write:issue:jira, write:issue-link:jira, delete:issue:jira |
+| GET /rest/api/3/serverInfo (site URL fallback) | none listed | none listed |
+| GET /wiki/rest/api/search (CQL) | search:confluence | read:content-details:confluence |
+| GET/POST/PUT/DELETE /wiki/api/v2/pages[/{id}], GET .../versions | none (v2 takes granular scopes only) | read:page:confluence / write:page:confluence / delete:page:confluence |
+| GET /wiki/api/v2/pages/{id}/footer-comments, /inline-comments | none | read:comment:confluence |
+| POST /wiki/api/v2/footer-comments | none | write:comment:confluence |
+| GET /wiki/api/v2/tasks | none | read:task:confluence |
+| GET /wiki/api/v2/spaces, /spaces/{id}/operations | none | read:space:confluence |
+
+The classic Confluence scopes (read:confluence-content.summary, read:confluence-content.all, write:confluence-content, read:confluence-space.summary, read:confluence-user) cover no endpoint Baton calls, so they are left out. `read:servicedesk-request` is left out too: approvals come from the Jira JQL `approval = myPending()` (read:jira-work), not the JSM REST API. KVS needs `storage:app`. Jira issue events need `read:jira-work`.
+
+### Rovo action and MCP caller identity
+- Action handler signature is `(payload, context)`; inputs are on `payload`; "The `context` contains the user's `accountId`"; inputs must not be used for authorization: https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-action/
+- rovo:mcp tools run the same `action` function. The rovo-mcp page does not say how identity arrives; the hello-world shows product context on `payload.context`. Baton reads `context.accountId`, then `context.principal.accountId`, then `payload.context.accountId`, and refuses to act without one (`callerFrom` in `src/forge/service.ts`). Verify on the first deploy (log `Object.keys(context)` once) if a tool answers that it cannot tell who you are.
+- `asUser()` without consent throws an error named `NEEDS_AUTHENTICATION_ERR` (status 401) in `@forge/api` 6.4.3 (`out/api/fetch.js`). Resolvers let it propagate so the platform shows the consent screen (gather rethrows it; pass saves its progress first). Actions return "Baton needs your permission first. Open Baton once in Jira or ask Baton in Rovo chat, then try again."
+- Action `inputs` are optional in the CLI's manifest schema (required: function, description, actionVerb, key), so tools without inputs declare none.
+
+### Custom UI resolver context
+- Documented fields: accountId, accountType, cloudId, workspaceId, localId, environmentId, environmentType, installContext, installation, license, extension. No `siteUrl`: https://developer.atlassian.com/platform/forge/runtime-reference/custom-ui-resolver/ . Baton takes the site URL from `GET /rest/api/3/serverInfo` (`baseUrl`, asApp) when the context has none.
+
+### Manifest checks
+- `app.runtime.name`: `nodejs20.x`, `nodejs22.x`, `nodejs24.x`; nodejs24.x is "(recommended)": https://developer.atlassian.com/platform/forge/manifest-reference/ . Baton uses nodejs24.x.
+- `app.rovo` (tag, description <= 100 chars, keywords <= 50 chars combined) is documented (manifest reference; changelog Nov 27 2026; enforced from 2027-01-05), but Forge CLI 14.2 (bundled @forge/manifest 13.7.0) rejects it: "app should NOT have additional property 'rovo'". The newest published @forge/manifest (13.9.1, used by CLI 16.0.0) and 13.9.2-next.1 have no `app.rovo` in their schema either. It is commented out in `manifest.yml`; enable it once a CLI release accepts it (before 2027-01-05).
+- rovo:skill: SKILL.md `name` must equal its directory name (lowercase, 1-55 chars); the CLI's local validator enforces it ("frontmatter field 'name' must match the parent directory name"). The platform prefixes `app.rovo.tag`: "When a skill name is prefixed with the app tag, the full name uses the format `<tag>-<skill-name>`" (manifest reference). So the skill lives in `skills/handover/` with `name: handover`, giving the full name `baton-handover`; the module key stays `baton-handover`.
+- A placeholder `app.id` must look like a UUID v4 (`^[0-9A-F]{8}-[0-9A-F]{4}-4[0-9A-F]{3}-[89AB][0-9A-F]{3}-[0-9A-F]{12}$`); the all-zero UUID fails `forge lint`. Baton uses `00000000-0000-4000-8000-000000000000` until `forge register`.
+- `forge lint` contacts the server (app lookup) before full validation. The CLI's own `@forge/manifest` `validate()` passes for Baton's manifest when `static/app/dist` exists (without it, the only error is the missing resource). Avatars need no `permissions.external.images` (the validator flags Atlassian avatar hosts as unnecessary). Custom UI keeps `permissions.content.styles: [unsafe-inline]` for Atlaskit styles.
+- `save-state-of-play` keeps `actionVerb: UPDATE` as designed; FRGE-1601 (non-GET verbs unreliable) is still unverified. If it does not invoke on the demo site, switch it to `GET` (it writes only Baton's own draft).

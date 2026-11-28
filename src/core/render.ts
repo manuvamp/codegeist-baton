@@ -1,28 +1,16 @@
 // Rendering: dates, the Confluence handover page (storage format) and Baton's comments. Pure.
 import { bullets, doc, link, p, strong, t, type AdfDoc } from './adf';
+import { formatDate, formatRange } from './dates';
 import type { AdfNode } from './raw';
-import type { Handover, ISODate, Person, RiskLevel, WorkItem } from './types';
+import type { Handover, ISODate, Person, RiskLevel, Signal, StateOfPlay, WorkItem } from './types';
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+// Date helpers live in dates.ts; re-exported so existing imports keep working.
+export { formatDate, formatRange } from './dates';
 
 function parseUTC(d: ISODate): Date | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d);
   const date = m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : new Date(d);
   return Number.isNaN(date.getTime()) ? null : date;
-}
-
-/** "Dec 23"; "Jan 4, 2027" when the year differs from today's year. */
-export function formatDate(d: ISODate, today?: ISODate): string {
-  const date = parseUTC(d);
-  if (!date) return d;
-  const s = `${MONTHS[date.getUTCMonth()]} ${date.getUTCDate()}`;
-  const ty = today ? parseUTC(today)?.getUTCFullYear() : undefined;
-  return ty !== undefined && ty !== date.getUTCFullYear() ? `${s}, ${date.getUTCFullYear()}` : s;
-}
-
-/** "Dec 23 to Jan 4" | "from Dec 23" */
-export function formatRange(start: ISODate, end: ISODate | undefined, today?: ISODate): string {
-  return end ? `${formatDate(start, today)} to ${formatDate(end, today)}` : `from ${formatDate(start, today)}`;
 }
 
 export const firstName = (p?: Person | null): string => (p?.displayName?.trim().split(/\s+/)[0] || 'Someone');
@@ -117,8 +105,65 @@ function modeLabel(i: WorkItem): string {
   }
 }
 
-function stateOfPlayCell(i: WorkItem): string {
-  const s = i.stateOfPlay;
+// ---------- the cover's point of view ----------
+// Signal reasons and the template state of play are written to the owner ("asked you", "while you are away").
+// The page and the comments are read by the cover, so they say the same thing about the owner in the third person.
+
+/** One signal as the cover should read it. Built from the signal type and the item's facts; the original reason is the fallback. */
+export function coverReason(s: Signal, i: WorkItem, h: Handover, today: ISODate): string {
+  const owner = firstName(h.owner);
+  const dateOf = (): string | undefined => {
+    if (s.at) return formatDate(s.at, today);
+    return /^Due (.+?)(?:,|$)/.exec(s.reason)?.[1]; // the date as already worded when the signal was made
+  };
+  switch (s.type) {
+    case 'waiting_on_you': {
+      const q = i.facts.lastQuestion;
+      const by = q?.by.displayName ?? /^(.+) asked you something/.exec(s.reason)?.[1];
+      const at = s.at ?? q?.at;
+      const when = at ? formatDate(at, today) : /something on (.+)$/.exec(s.reason)?.[1];
+      return by ? `${by} asked ${owner} something${when ? ` on ${when}` : ''}` : s.reason;
+    }
+    case 'due_while_away': {
+      const d = dateOf();
+      return d ? `Due ${d}, ${h.end ? 'during the handover' : `after ${owner} leaves`}` : s.reason;
+    }
+    case 'due_soon': {
+      const d = dateOf();
+      return d ? `Due ${d}, just before the handover` : s.reason;
+    }
+    case 'approval_pending':
+      return `Waiting on ${owner}'s approval`;
+    case 'page_open_comments': {
+      const n = i.facts.openComments ?? Number(/^(\d+) open comment/.exec(s.reason)?.[1]);
+      return Number.isFinite(n) && n > 0 ? `${n} open comment${n === 1 ? '' : 's'} on ${owner}'s page` : s.reason;
+    }
+    default:
+      return s.reason;
+  }
+}
+
+/** The three state-of-play lines with the owner-addressed parts reworded for the cover. */
+export function coverStateOfPlay(i: WorkItem, h: Handover, today: ISODate): Pick<StateOfPlay, 'stands' | 'waitingOn' | 'next'> {
+  const owner = firstName(h.owner);
+  // The template embeds signal reasons word for word, so swap those for the cover's wording.
+  const swaps = i.signals
+    .map((s): [string, string] => [s.reason, coverReason(s, i, h, today)])
+    .filter(([from, to]) => from !== to)
+    .sort((x, y) => y[0].length - x[0].length);
+  const q = i.facts.lastQuestion;
+  const fix = (text: string): string => {
+    let out = text;
+    for (const [from, to] of swaps) out = out.split(from).join(to);
+    if (q) out = out.split(`${q.by.displayName} asked you on `).join(`${q.by.displayName} asked ${owner} on `);
+    return out.replace(/ before you go\.$/, ` before ${owner} goes.`);
+  };
+  const { stands, waitingOn, next } = i.stateOfPlay;
+  return { stands: fix(stands), waitingOn: fix(waitingOn), next: fix(next) };
+}
+
+function stateOfPlayCell(i: WorkItem, h: Handover, today: ISODate): string {
+  const s = coverStateOfPlay(i, h, today);
   return (
     `<p><strong>Where it stands:</strong> ${esc(s.stands)}</p>` +
     `<p><strong>Waiting on:</strong> ${esc(s.waitingOn)}</p>` +
@@ -133,9 +178,9 @@ function riskCell(i: WorkItem): string {
 
 const byRisk = (x: WorkItem, y: WorkItem): number => y.risk.score - x.risk.score;
 
-function itemTable(items: WorkItem[], lastHeader: string, last: (i: WorkItem) => string, first = 'Item'): string {
+function itemTable(items: WorkItem[], h: Handover, today: ISODate, lastHeader: string, last: (i: WorkItem) => string, first = 'Item'): string {
   const rows = items
-    .map((i) => `<tr><td><p>${itemLabel(i)}</p></td><td>${riskCell(i)}</td><td>${stateOfPlayCell(i)}</td><td><p>${esc(last(i))}</p></td></tr>`)
+    .map((i) => `<tr><td><p>${itemLabel(i)}</p></td><td>${riskCell(i)}</td><td>${stateOfPlayCell(i, h, today)}</td><td><p>${esc(last(i))}</p></td></tr>`)
     .join('');
   return (
     `<table><tbody>` +
@@ -152,12 +197,12 @@ function awayLine(h: Handover, today: ISODate): string {
   return `${o} is leaving on ${formatDate(h.start, today)}.`;
 }
 
-function topReasons(i: WorkItem, n = 2): string {
+function topReasons(i: WorkItem, h: Handover, today: ISODate, n = 2): string {
   return [...i.signals]
     .filter((s) => s.points > 0)
     .sort((x, y) => y.points - x.points)
     .slice(0, n)
-    .map((s) => s.reason)
+    .map((s) => coverReason(s, i, h, today))
     .join('; ');
 }
 
@@ -198,7 +243,7 @@ export function renderHandoverPage(h: Handover, opts: { today: ISODate; siteUrl:
     urgent.length
       ? `<ul>${urgent
           .map((i) => {
-            const why = topReasons(i);
+            const why = topReasons(i, h, today);
             const who = i.cover ? ` ${esc(`(${firstName(i.cover)})`)}` : '';
             return `<li><p>${itemLabel(i)}${who}${why ? `: ${esc(why)}.` : ''}</p></li>`;
           })
@@ -216,11 +261,11 @@ export function renderHandoverPage(h: Handover, opts: { today: ISODate; siteUrl:
   for (const g of groups) {
     const head = g.cover ? `Covered by ${g.cover.displayName} (${g.items.length})` : `No cover chosen (${g.items.length})`;
     parts.push(`<h2>${esc(head)}</h2>`);
-    parts.push(itemTable(g.items, 'Mode', modeLabel));
+    parts.push(itemTable(g.items, h, today, 'Mode', modeLabel));
   }
 
   if (approvals.length) {
-    parts.push(`<h2>Decide before you go</h2>`);
+    parts.push(`<h2>${esc(`Approvals ${firstName(h.owner)} decides before leaving`)}</h2>`);
     parts.push(`<p>${esc(`Approvals cannot be handed over. ${firstName(h.owner)} needs to decide these before leaving.`)}</p>`);
     parts.push(
       `<ul>${approvals
@@ -231,7 +276,7 @@ export function renderHandoverPage(h: Handover, opts: { today: ISODate; siteUrl:
 
   if (pages.length) {
     parts.push(`<h2>Pages</h2>`);
-    parts.push(itemTable([...pages].sort(byRisk), 'Cover', (i) => (i.cover ? i.cover.displayName : 'No cover'), 'Page'));
+    parts.push(itemTable([...pages].sort(byRisk), h, today, 'Cover', (i) => (i.cover ? i.cover.displayName : 'No cover'), 'Page'));
   }
 
   parts.push(`<hr/><p><em>${esc(`Made with Baton on ${formatDate(today, today)}. Nothing here was sent outside Atlassian.`)}</em></p>`);
@@ -258,7 +303,7 @@ function handedOverSentence(item: WorkItem, h: Handover): string {
 }
 
 export function issueHandoverComment(item: WorkItem, h: Handover, pageUrl?: string): AdfDoc {
-  const s = item.stateOfPlay;
+  const s = coverStateOfPlay(item, h, refDay(h));
   const content: AdfNode[] = [
     p(strong('Handed over by Baton.'), t(' ' + handedOverSentence(item, h))),
     bullets(
@@ -272,7 +317,7 @@ export function issueHandoverComment(item: WorkItem, h: Handover, pageUrl?: stri
 }
 
 export function pageHandoverComment(item: WorkItem, h: Handover, pageUrl?: string): string {
-  const s = item.stateOfPlay;
+  const s = coverStateOfPlay(item, h, refDay(h));
   return (
     `<p><strong>Handed over by Baton.</strong> ${esc(handedOverSentence(item, h))}</p>` +
     `<ul>` +

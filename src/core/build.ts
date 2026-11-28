@@ -174,7 +174,7 @@ export function buildItems(input: GatherInput, ctx: GatherContext): WorkItem[] {
     const risk = scoreRisk(signals);
     const facts = issueFacts(issue, ownerId, ctx.today);
     if (isApprovalItem) {
-      // Approvals cannot be handed over by API: no cover, no action, shown under "Decide before you go".
+      // Approvals cannot be handed over by API: no cover, no action, shown under "Approvals <owner> decides before leaving".
       const base = {
         id: `approval:${key}`,
         kind: 'approval' as const,

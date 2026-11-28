@@ -73,7 +73,7 @@ describe('issueFacts', () => {
     const unassigned = issue('A-1', {}, c, [history(lee, '2026-12-13T10:00:00.000Z', change('assignee', 'Priya Shah', null))]);
     expect(issueFacts(unassigned, OWNER).lastActivity?.what).toBe('unassigned it');
     const due = issue('A-1', {}, c, [history(lee, '2026-12-13T10:00:00.000Z', change('duedate', null, '2027-01-02'))]);
-    expect(issueFacts(due, OWNER, '2026-12-16').lastActivity?.what).toBe('changed the due date to Jan 2, 2027');
+    expect(issueFacts(due, OWNER, '2026-12-16').lastActivity?.what).toBe('changed the due date to Jan 2');
     const prio = issue('A-1', {}, c, [history(lee, '2026-12-13T10:00:00.000Z', change('priority', 'Medium', 'High'))]);
     expect(issueFacts(prio, OWNER).lastActivity?.what).toBe('changed priority to High');
   });
@@ -337,7 +337,7 @@ describe('buildItems: the Acme run', () => {
     ]);
     expect(reasons('issue:ACME-105')).toEqual([
       'Priya Shah asked you something on Dec 15',
-      'Due Jan 2, 2027, while you are away',
+      'Due Jan 2, while you are away',
       'Critical priority',
       'In progress',
     ]);

@@ -155,7 +155,7 @@ export function scenarioHandover(): Handover {
     passedAt: PASSED_AT,
     items,
     sourceStatus: [],
-    page: { id: '555', url: `${SITE}/wiki/spaces/PAY/pages/555`, title: 'Handover: Manu Parasuraman, Dec 23 to Jan 4, 2027' },
+    page: { id: '555', url: `${SITE}/wiki/spaces/PAY/pages/555`, title: 'Handover: Manu Parasuraman, Dec 23 to Jan 4' },
     results,
   };
 }

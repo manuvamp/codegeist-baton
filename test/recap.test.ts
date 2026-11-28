@@ -26,7 +26,7 @@ describe('buildRecap on the full scenario', () => {
   const r = buildRecap(input());
 
   it('writes the headline', () => {
-    expect(r.headline).toBe('While you were out (Dec 23, 2026 to Jan 4): 1 closed, 2 decisions, 1 came back to you, 4 waiting on you.');
+    expect(r.headline).toBe('While you were out (Dec 23 to Jan 4): 1 closed, 2 decisions, 1 came back to you, 4 waiting on you.');
     expect(r.period).toEqual({ start: '2026-12-23', end: '2027-01-04' });
     expect(r.generatedAt).toBe('2027-01-04T08:00:00.000Z');
     expect(r.owner).toEqual(manu);
@@ -35,8 +35,8 @@ describe('buildRecap on the full scenario', () => {
   it('lists what waits on the owner, questions first, then approvals, then new work', () => {
     expect(texts(r.waitingOnYou)).toEqual([
       'PAY-15: Lee asked you on Jan 2: "Can you confirm the new API limits before we tell partners?"',
-      'OPS-3: Arjun asked you on Dec 31, 2026: "Are we OK to drop the old region in Q1?"',
-      'PAY-7: Arjun is waiting for your approval since Dec 19, 2026.',
+      'OPS-3: Arjun asked you on Dec 31: "Are we OK to drop the old region in Q1?"',
+      'PAY-7: Arjun is waiting for your approval since Dec 19.',
       'PAY-40: Sam assigned it to you on Jan 2.',
     ]);
     expect(r.waitingOnYou[0].itemId).toBe('issue:PAY-15');
@@ -47,20 +47,20 @@ describe('buildRecap on the full scenario', () => {
 
   it('finds what came back, closed, was decided, moved on, and stayed quiet', () => {
     expect(texts(r.cameBack)).toEqual(['PAY-21: Lee assigned it back to you on Jan 3.']);
-    expect(texts(r.closed)).toEqual(['PAY-12: Priya closed it on Dec 30, 2026.']);
+    expect(texts(r.closed)).toEqual(['PAY-12: Priya closed it on Dec 30.']);
     expect(texts(r.decided)).toEqual([
-      'PAY-12: Priya wrote on Dec 29, 2026: "Agreed with him: we\'ll go with three retries and an idempotency key."',
-      'PAY-27: Arjun wrote on Dec 28, 2026: "The SRE team signed off on a p95 target of 800 ms."',
+      'PAY-12: Priya wrote on Dec 29: "Agreed with him: we\'ll go with three retries and an idempotency key."',
+      'PAY-27: Arjun wrote on Dec 28: "The SRE team signed off on a p95 target of 800 ms."',
     ]);
     expect(r.decided[0].quote).toBe("Agreed with him: we'll go with three retries and an idempotency key.");
     expect(r.decided[0].actor?.accountId).toBe('u-priya');
     expect(texts(r.stillWithCover)).toEqual([
-      'PAY-27: Arjun commented on Dec 28, 2026.',
-      'PAY-18: Lee reassigned it to Sam on Dec 29, 2026.',
+      'PAY-27: Arjun commented on Dec 28.',
+      'PAY-18: Lee reassigned it to Sam on Dec 29.',
     ]);
     expect(texts(r.quiet)).toEqual([
-      'PAY-24: Nothing has happened since you handed it over on Dec 22, 2026; Priya still has it.',
-      'PAY-30: Nothing has happened since you handed it over on Dec 22, 2026.',
+      'PAY-24: Nothing has happened since you handed it over on Dec 22; Priya still has it.',
+      'PAY-30: Nothing has happened since you handed it over on Dec 22.',
     ]);
   });
 
@@ -73,7 +73,7 @@ describe('buildRecap on the full scenario', () => {
   it('fills an actor name the ledger lacks from REST, and dedupes overlaps', () => {
     const current = scenarioCurrent().map((i) => (i.key === 'PAY-27' ? { ...i, fields: { ...i.fields, comment: { comments: [] } } } : i));
     const r2 = buildRecap(input({ current }));
-    expect(texts(r2.stillWithCover)[0]).toBe('PAY-27: Arjun moved it to In Review on Dec 28, 2026.');
+    expect(texts(r2.stillWithCover)[0]).toBe('PAY-27: Arjun moved it to In Review on Dec 28.');
   });
 });
 
@@ -84,7 +84,7 @@ describe('buildRecap edge cases', () => {
       .filter((i) => i.kind === 'issue')
       .map((i) => issue(i.key!, i.title, { status: 'To Do', cat: 'new', assignee: i.mode === 'assign' ? i.cover : i.facts.assignee }));
     const r = buildRecap(input({ ...empty, current }));
-    expect(r.headline).toBe('While you were out (Dec 23, 2026 to Jan 4): it was quiet.');
+    expect(r.headline).toBe('While you were out (Dec 23 to Jan 4): it was quiet.');
     expect(r.quiet.length).toBe(7);
   });
 
@@ -133,11 +133,11 @@ describe('buildRecap edge cases', () => {
     ];
     const r = buildRecap(input({ ...empty, ledger }));
     expect(texts(r.cameBack)).toEqual(['PAY-21: Lee assigned it back to you on Jan 3.']);
-    expect(texts(r.closed)).toEqual(['PAY-12: Priya closed it on Dec 30, 2026.']);
+    expect(texts(r.closed)).toEqual(['PAY-12: Priya closed it on Dec 30.']);
     expect(r.decided[0].quote).toBe('We decided to drop the PDF export.');
-    expect(r.stillWithCover.map((l) => l.text)).toEqual(['Sam commented on Dec 26, 2026, and Priya has it now.']);
+    expect(r.stillWithCover.map((l) => l.text)).toEqual(['Sam commented on Dec 26, and Priya has it now.']);
     expect(r.quiet.map((l) => l.key)).toContain('PAY-24');
-    expect(r.headline).toBe('While you were out (Dec 23, 2026 to Jan 4): 1 closed, 1 decision, 1 came back to you.');
+    expect(r.headline).toBe('While you were out (Dec 23 to Jan 4): 1 closed, 1 decision, 1 came back to you.');
   });
 
   it('a reopened item is not closed', () => {
@@ -147,14 +147,14 @@ describe('buildRecap edge cases', () => {
     ];
     const r = buildRecap(input({ ...empty, ledger }));
     expect(r.closed).toEqual([]);
-    expect(r.stillWithCover.find((l) => l.key === 'PAY-24')?.text).toBe('Lee reopened it on Dec 27, 2026, and Priya has it now.');
+    expect(r.stillWithCover.find((l) => l.key === 'PAY-24')?.text).toBe('Lee reopened it on Dec 27, and Priya has it now.');
   });
 
   it('says nothing needs you when things only moved along', () => {
     const ledger: LedgerEntry[] = [{ handoverId: 'h1', issueKey: 'PAY-24', type: 'status_changed', at: '2026-12-26T10:00:00.000Z', actor: priya, to: 'In Progress' }];
     const r = buildRecap(input({ ...empty, ledger }));
-    expect(r.headline).toBe('While you were out (Dec 23, 2026 to Jan 4): nothing needs you, and 1 thing moved along.');
-    expect(r.stillWithCover[0].text).toBe('Priya moved it to In Progress on Dec 26, 2026.');
+    expect(r.headline).toBe('While you were out (Dec 23 to Jan 4): nothing needs you, and 1 thing moved along.');
+    expect(r.stillWithCover[0].text).toBe('Priya moved it to In Progress on Dec 26.');
   });
 
   it('skips newly assigned or mentioned issues that are done, handed over, old or answered', () => {
@@ -173,12 +173,12 @@ describe('buildRecap edge cases', () => {
 
   it('newly assigned without changelog falls back to plain words', () => {
     const r = buildRecap(input({ newlyAssigned: [issue('PAY-42', 'New', { assignee: manu, created: '2026-12-28T10:00:00.000Z' })], mentionedUnanswered: [], approvals: [] }));
-    expect(r.waitingOnYou.find((l) => l.key === 'PAY-42')?.text).toBe('It was assigned to you on Dec 28, 2026.');
+    expect(r.waitingOnYou.find((l) => l.key === 'PAY-42')?.text).toBe('It was assigned to you on Dec 28.');
   });
 
   it('a done item with no ledger entry still counts as closed', () => {
     const current = [issue('PAY-24', 'Clean up stale feature flags', { cat: 'done', status: 'Done', assignee: priya, resolutiondate: '2026-12-31T09:00:00.000Z' })];
     const r = buildRecap(input({ ...empty, current }));
-    expect(texts(r.closed)).toEqual(['PAY-24: It was closed on Dec 31, 2026.']);
+    expect(texts(r.closed)).toEqual(['PAY-24: It was closed on Dec 31.']);
   });
 });

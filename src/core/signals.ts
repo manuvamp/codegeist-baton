@@ -1,6 +1,7 @@
 // Signals and risk score. Pure: no Forge imports, no Date.now(). See docs/DESIGN.md "Risk score".
 import { adfMentions, adfToText, excerpt } from './adf';
 import type { AdfNode, JiraComment, JiraIssue, JiraUser, RawPage } from './raw';
+import { dateOnly, daysBetween, fmtDate, toMs } from './dates';
 import type { ISODate, Person, Risk, Signal } from './types';
 
 export interface GatherContext {
@@ -15,39 +16,8 @@ export interface GatherContext {
 
 const DAY = 86_400_000;
 
-// ---------------------------------------------------------------- dates
-
-/** Milliseconds for a date or timestamp. Accepts Jira's "+0000" offsets. */
-export function toMs(s: ISODate): number {
-  const fixed = s.includes('T') ? s.replace(/([+-]\d{2})(\d{2})$/, '$1:$2') : s;
-  return Date.parse(fixed);
-}
-
-/** "2026-12-23" (UTC) for a date or timestamp. */
-export function dateOnly(s: ISODate): string {
-  const ms = toMs(s);
-  return Number.isNaN(ms) ? s.slice(0, 10) : new Date(ms).toISOString().slice(0, 10);
-}
-
-/** "Dec 23" (UTC, en-US). The year is added ("Jan 2, 2027") only when it differs from today's year. */
-export function fmtDate(d: ISODate, today?: ISODate): string {
-  const ms = toMs(d);
-  if (Number.isNaN(ms)) return d;
-  const date = new Date(ms);
-  const todayMs = today ? toMs(today) : NaN;
-  const withYear = !Number.isNaN(todayMs) && new Date(todayMs).getUTCFullYear() !== date.getUTCFullYear();
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    ...(withYear ? { year: 'numeric' as const } : {}),
-    timeZone: 'UTC',
-  }).format(date);
-}
-
-/** Whole days from `from` to `to` (negative if `to` is earlier). */
-export function daysBetween(from: ISODate, to: ISODate): number {
-  return Math.floor((toMs(to) - toMs(from)) / DAY);
-}
+// Date helpers live in dates.ts; re-exported so existing imports keep working.
+export { dateOnly, daysBetween, fmtDate, toMs } from './dates';
 
 // ---------------------------------------------------------------- people
 

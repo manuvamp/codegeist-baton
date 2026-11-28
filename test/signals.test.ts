@@ -8,9 +8,10 @@ const types = (s: Signal[]) => s.map((x) => x.type);
 const one = (s: Signal[], type: Signal['type']) => s.find((x) => x.type === type);
 
 describe('fmtDate', () => {
-  it('formats as "Dec 23" in UTC and adds the year only when it differs from today', () => {
+  it('formats as "Dec 23" in UTC; fmtDate is the same function as formatDate (see dates.test.ts)', () => {
     expect(fmtDate('2026-12-23', '2026-12-16')).toBe('Dec 23');
-    expect(fmtDate('2027-01-02', '2026-12-16')).toBe('Jan 2, 2027');
+    expect(fmtDate('2027-01-02', '2026-12-16')).toBe('Jan 2'); // across New Year, but only 17 days away
+    expect(fmtDate('2027-07-01', '2026-12-16')).toBe('Jul 1, 2027');
     expect(fmtDate('2026-12-18T23:30:00.000-0800', '2026-12-16')).toBe('Dec 19');
     expect(fmtDate('2026-12-14T10:15:00.000+0000', '2026-12-16')).toBe('Dec 14');
   });
@@ -122,7 +123,7 @@ describe('issueSignals: due dates', () => {
     });
     expect(types(issueSignals(issue('A-1', { duedate: '2026-12-23' }), ctx))).toContain('due_while_away');
     const last = one(issueSignals(issue('A-1', { duedate: '2027-01-04' }), ctx), 'due_while_away');
-    expect(last?.reason).toBe('Due Jan 4, 2027, while you are away');
+    expect(last?.reason).toBe('Due Jan 4, while you are away');
   });
 
   it('flags an issue due within 7 days before the leave as due soon', () => {

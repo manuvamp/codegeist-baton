@@ -2,7 +2,7 @@
 import type { JiraIssue, JiraUser, RawPage } from './raw';
 import { fmtDate, issueUsers, sortedComments, toMs, toPerson } from './signals';
 import type { GatherContext } from './signals';
-import type { CoverCandidate, ISODate, Person } from './types';
+import type { CoverCandidate, ISODate, IssueMode, PageMode, Person, WorkItem } from './types';
 
 class Board {
   private map = new Map<string, CoverCandidate>();
@@ -95,4 +95,15 @@ export function looksLikeBot(displayName: string | undefined): boolean {
   const n = (displayName ?? '').trim();
   if (!n) return true;
   return /(^|[\s_-])bot\d*($|[\s_-])|bitbucket|^oneatlassian|automation|integration|service account|^system$|^admin$|jira|confluence|statuspage|opsgenie/i.test(n);
+}
+
+/**
+ * What Baton does with an item once it has (or loses) a cover. No cover: nothing (`none`), the work stays
+ * with the owner and Baton only records it. Used when gathering and when the owner picks a cover later.
+ */
+export function modeForCover(item: Pick<WorkItem, 'kind' | 'facts'>, cover: Person | undefined, ownerId: string): IssueMode | PageMode {
+  if (!cover || item.kind === 'approval') return 'none';
+  if (item.kind === 'page') return 'comment';
+  if (item.facts.assignee?.accountId === ownerId) return 'assign';
+  return item.facts.assignee?.accountId === cover.accountId ? 'none' : 'watch';
 }

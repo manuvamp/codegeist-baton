@@ -107,7 +107,10 @@ export async function deleteIssueProperty(actor: Actor, key: string, propertyKey
 
 /** GET /rest/api/3/user/search: active Atlassian accounts only (no apps, no customers). */
 export async function searchUsers(actor: Actor, query: string, max = 10): Promise<Person[]> {
-  const users = await call<JiraUser[]>(actor, 'jira', route`/rest/api/3/user/search?query=${query}&maxResults=${50}`, 'Searching people');
+  // An empty query lists the site's users (the form uses it to tell whether anyone besides you exists).
+  const users = query
+    ? await call<JiraUser[]>(actor, 'jira', route`/rest/api/3/user/search?query=${query}&maxResults=${50}`, 'Searching people')
+    : await call<JiraUser[]>(actor, 'jira', route`/rest/api/3/users/search?maxResults=${50}`, 'Listing people');
   return (users ?? [])
     .filter((u) => (u.accountType ?? 'atlassian') === 'atlassian' && u.active !== false && !looksLikeBot(u.displayName))
     .slice(0, max)
@@ -167,14 +170,14 @@ export async function serverBaseUrl(): Promise<string> {
 }
 
 /** Projects where the caller can create issues (GET /rest/api/3/project/search?action=create). */
-export async function listCreatableProjects(actor: Actor = 'user'): Promise<{ key: string; name: string }[]> {
-  const res = await call<{ values?: { key: string; name: string }[] }>(
+export async function listCreatableProjects(actor: Actor = 'user'): Promise<{ key: string; name: string; projectTypeKey?: string }[]> {
+  const res = await call<{ values?: { key: string; name: string; projectTypeKey?: string }[] }>(
     actor,
     'jira',
     route`/rest/api/3/project/search?action=${'create'}&maxResults=${50}&orderBy=${'name'}`,
     'Listing projects',
   );
-  return (res?.values ?? []).map((p) => ({ key: p.key, name: p.name }));
+  return (res?.values ?? []).map((p) => ({ key: p.key, name: p.name, ...(p.projectTypeKey ? { projectTypeKey: p.projectTypeKey } : {}) }));
 }
 
 /** A standard (non-subtask) issue type for the project, preferring "Task". */

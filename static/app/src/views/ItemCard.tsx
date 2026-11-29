@@ -5,7 +5,7 @@ import { CoverPicker, RiskChip, Segmented, SourceMarker, StatusLozenge, Toggle }
 
 const HOT = new Set(['waiting_on_you', 'overdue', 'due_while_away', 'approval_pending', 'blocking_others']);
 
-export function ItemCard({ item, today, flash, onPatch, readOnly }: { item: WorkItem; today: string; flash?: boolean; onPatch: (p: ItemPatch) => void; readOnly?: boolean }) {
+export function ItemCard({ item, today, ownerId, flash, onPatch, readOnly }: { item: WorkItem; today: string; ownerId?: string; flash?: boolean; onPatch: (p: ItemPatch) => void; readOnly?: boolean }) {
   const label = item.key ? `${item.key} ${item.title}` : item.title;
   const f = item.facts;
   const facts: string[] = [];
@@ -60,7 +60,7 @@ export function ItemCard({ item, today, flash, onPatch, readOnly }: { item: Work
               value={item.cover}
               candidates={item.candidates}
               disabled={!item.include}
-              onChange={(p: Person) => onPatch({ id: item.id, cover: p })}
+              onChange={(p: Person) => onPatch({ id: item.id, cover: p, ...(!item.cover && item.mode === 'none' ? { mode: coverMode(item, p, ownerId) } : {}) })}
             />
           </div>
           <span className="spacer" />
@@ -150,4 +150,11 @@ function Line({ id, label, value, readOnly, onSave }: { id: string; label: strin
       />
     </>
   );
+}
+
+/** The first cover on an item that had none turns "Baton only records it" into the usual action (core: modeForCover). */
+function coverMode(item: WorkItem, cover: Person, ownerId?: string): IssueMode | PageMode {
+  if (item.kind === 'page') return 'comment';
+  if (item.facts.assignee && item.facts.assignee.accountId !== ownerId) return item.facts.assignee.accountId === cover.accountId ? 'none' : 'watch';
+  return 'assign';
 }

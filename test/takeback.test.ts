@@ -20,7 +20,7 @@ describe('planTakeBack', () => {
       ['PAY-21', 'leave_alone', 'Already back with you'],
       ['PAY-24', 'reassign_to_owner', 'Still with Priya, assigned by Baton'],
       ['PAY-27', 'leave_alone', 'Watch only'],
-      ['PAY-30', 'leave_alone', 'Not handed over'],
+      ['PAY-30', 'leave_alone', 'Left with you (set to Leave)'],
     ]);
     expect(plan.steps[1]).toEqual({ itemId: 'issue:PAY-15', key: 'PAY-15', title: 'Update API rate limits for partners', action: 'reassign_to_owner', why: 'Still with Priya, assigned by Baton' });
   });

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { Handover, PassResult, Person } from '../../../../src/core/types';
+import { failedSteps, isFailed, isSkipped, skippedSummary } from '../../../../src/core/results';
 import { api, readableError } from '../api';
-import { firstName, fmtDate, fmtRange, joinNames, plural } from '../format';
+import { firstName, fmtDate, fmtRange, joinNames, NO_COVER, plural } from '../format';
 import { Avatar, Banner, BatonMark, Button, Icon } from '../ui';
 
 const ACTION_LABEL: Record<PassResult['action'], string> = {
@@ -26,11 +27,24 @@ const FAIL_LABEL: Record<PassResult['action'], string> = {
   thanks_comment: 'Thanks failed',
 };
 
+const SKIP_LABEL: Record<PassResult['action'], string> = {
+  comment: 'Comment skipped',
+  assign: 'Not assigned: no cover',
+  watch: 'No watcher: no cover',
+  property: 'Link skipped',
+  page: 'Page skipped',
+  page_comment: 'Comment skipped',
+  unassign_back: 'Nothing to hand back',
+  thanks_comment: 'Thanks skipped',
+};
+
 export function SuccessView({ h, today, onChange }: { h: Handover; today: string; onChange: (h: Handover) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const [retried, setRetried] = useState<string>();
   const results = h.results ?? [];
-  const failed = results.filter((r) => !r.ok);
+  const failed = failedSteps(results);
+  const skipNote = skippedSummary(results);
   const ok = (a: PassResult['action']) => results.filter((r) => r.ok && r.action === a).length;
   const included = h.items.filter((i) => i.include && i.kind !== 'approval');
   const covers = uniq(included.map((i) => i.cover).filter(Boolean) as Person[]);
@@ -38,10 +52,15 @@ export function SuccessView({ h, today, onChange }: { h: Handover; today: string
   const others = covers.slice(1);
 
   const retry = async () => {
+    if (!failed.length) { setRetried('Nothing to retry.'); return; }
     setBusy(true);
     setError(undefined);
+    setRetried(undefined);
     try {
-      onChange(await api.retryFailed(h.id));
+      const next = await api.retryFailed(h.id);
+      const left = failedSteps(next.results).length;
+      setRetried(left === 0 ? `Retried ${plural(failed.length, 'step')}: everything went through.` : `Retried ${plural(failed.length, 'step')}: ${left === failed.length ? 'still not through' : `${plural(left, 'step')} still not through`}. See the reason below.`);
+      onChange(next);
     } catch (e) {
       setError(readableError(e));
     } finally {
@@ -52,7 +71,7 @@ export function SuccessView({ h, today, onChange }: { h: Handover; today: string
   const itemsWithResults = h.items
     .filter((i) => results.some((r) => r.itemId === i.id))
     .map((i) => ({ item: i, res: results.filter((r) => r.itemId === i.id && r.action !== 'property') }))
-    .sort((a, b) => Number(a.res.every((r) => r.ok)) - Number(b.res.every((r) => r.ok)));
+    .sort((a, b) => Number(a.res.every((r) => !isFailed(r))) - Number(b.res.every((r) => !isFailed(r))));
 
   return (
     <>
@@ -61,16 +80,19 @@ export function SuccessView({ h, today, onChange }: { h: Handover; today: string
           <Avatar person={h.owner} size={40} />
           <span className="arrow"><Icon.arrow /></span>
           <BatonMark size={40} />
-          <span className="arrow"><Icon.arrow /></span>
-          <Avatar person={main} size={40} />
+          {main && <span className="arrow"><Icon.arrow /></span>}
+          {main && <Avatar person={main} size={40} />}
           {others.map((p) => <Avatar key={p.accountId} person={p} size={32} />)}
         </div>
         <div className="eyebrow" style={{ marginBottom: 6 }}>Handover live · {fmtRange(h.start, h.end, today)}</div>
         <h2>
-          {failed.length ? 'Baton passed, with ' + plural(failed.length, 'step') + ' to retry.' : `Baton passed to ${firstName(main)}${others.length ? ` and ${plural(others.length, 'other')}` : ''}.`}
+          {failed.length ? 'Baton passed, with ' + plural(failed.length, 'step') + ' to retry.' : main ? `Baton passed to ${firstName(main)}${others.length ? ` and ${plural(others.length, 'other')}` : ''}.` : 'Baton passed.'}
         </h2>
+        {skipNote && <p className="skip-note"><Icon.info /><span>{skipNote}</span></p>}
         <p>
-          {others.length ? joinNames([main, ...others].map((p) => firstName(p))) + ' were' : firstName(main) + ' was'} mentioned once on the handover page, and every item has its state of play.
+          {!main
+            ? `${NO_COVER} Every item has its state of play. `
+            : `${others.length ? joinNames([main, ...others].map((p) => firstName(p))) + ' were' : firstName(main) + ' was'} mentioned once on the handover page, and every item has its state of play. `}
           Baton keeps a ledger of what happens while you are away and catches you up when you are back{h.end ? ` on ${fmtDate(h.end, today)}` : ''}.
         </p>
         {h.page && (
@@ -85,9 +107,9 @@ export function SuccessView({ h, today, onChange }: { h: Handover; today: string
         )}
         <div className="stats">
           <div className="stat"><b>{ok('comment')}</b><span>issues commented</span></div>
-          <div className="stat"><b>{ok('assign')}</b><span>assigned</span></div>
-          <div className="stat"><b>{ok('watch')}</b><span>watchers added</span></div>
-          <div className="stat"><b>{ok('page_comment')}</b><span>pages commented</span></div>
+          {ok('assign') > 0 && <div className="stat"><b>{ok('assign')}</b><span>assigned</span></div>}
+          {ok('watch') > 0 && <div className="stat"><b>{ok('watch')}</b><span>watchers added</span></div>}
+          {ok('page_comment') > 0 && <div className="stat"><b>{ok('page_comment')}</b><span>pages commented</span></div>}
         </div>
       </div>
 
@@ -98,6 +120,7 @@ export function SuccessView({ h, today, onChange }: { h: Handover; today: string
           <b>{plural(failed.length, 'step')} did not go through.</b> Everything else is done. Fix the cause below, then retry just those.
         </Banner>
       )}
+      {retried && <Banner kind={retried.startsWith('Nothing') || retried.includes('everything went through') ? 'success' : 'info'} onDismiss={() => setRetried(undefined)}>{retried}</Banner>}
 
       <div className="group-head" style={{ marginTop: 8 }}>
         <h3>What Baton did</h3>
@@ -105,7 +128,7 @@ export function SuccessView({ h, today, onChange }: { h: Handover; today: string
       </div>
       <ul className="results">
         {itemsWithResults.map(({ item, res }) => {
-          const bad = res.filter((r) => !r.ok);
+          const bad = res.filter(isFailed);
           return (
             <li key={item.id} className={bad.length ? 'failed' : ''}>
               <span className={`chip risk ${item.risk.level}`} style={{ minWidth: 56, justifyContent: 'center' }}>{item.risk.level}</span>
@@ -114,11 +137,11 @@ export function SuccessView({ h, today, onChange }: { h: Handover; today: string
                 <a href={item.url} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>{item.title}</a>
                 {bad.map((r, i) => <div key={i} className="err">{r.error ?? 'Failed'}</div>)}
               </div>
-              <Avatar person={item.cover} size={20} />
+              {item.cover ? <Avatar person={item.cover} size={20} /> : <span className="muted small">no cover</span>}
               <div className="acts">
                 {res.map((r, i) => (
-                  <span key={i} className={`act ${r.ok ? '' : 'fail'}`}>
-                    {r.ok ? <Icon.check /> : <Icon.x />} {r.ok ? ACTION_LABEL[r.action] : FAIL_LABEL[r.action]}
+                  <span key={i} className={`act ${r.ok ? '' : isSkipped(r) ? 'skip' : 'fail'}`} title={isSkipped(r) ? r.error : undefined}>
+                    {r.ok ? <Icon.check /> : isSkipped(r) ? <Icon.info /> : <Icon.x />} {r.ok ? ACTION_LABEL[r.action] : isSkipped(r) ? SKIP_LABEL[r.action] : FAIL_LABEL[r.action]}
                   </span>
                 ))}
               </div>

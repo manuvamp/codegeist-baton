@@ -46,7 +46,7 @@ export function sourceError(source: Source, err: unknown): string {
     case 'confluence_page':
     case 'confluence_task':
       if (status === 401 || status === 403 || status === 404)
-        return 'Confluence is not reachable from Baton on this site. Connect Baton to Confluence to include pages and tasks.';
+        return 'Confluence is not reachable from Baton on this site, so pages and tasks were left out';
       return `Confluence did not answer: ${msg}`;
     case 'jira_assigned':
       return `Could not read the issues assigned to you: ${msg}`;

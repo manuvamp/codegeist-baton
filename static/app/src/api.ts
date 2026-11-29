@@ -2,6 +2,7 @@
 // Inside Jira they go through @forge/bridge; in `npm run dev`, outside an Atlassian
 // iframe, or with ?mock=1 they go to the in-memory mock backend.
 // @forge/bridge throws at load time outside an Atlassian iframe, so it is only imported when needed.
+import { useEffect, useState } from 'react';
 type Bridge = typeof import('@forge/bridge');
 let bridgeP: Promise<Bridge> | undefined;
 const loadBridge = () => (bridgeP ??= import('@forge/bridge'));
@@ -30,10 +31,10 @@ export interface AppContext {
   returned?: Handover;
 }
 
-export interface DemoStep { step: string; ok: boolean; key?: string; error?: string }
+export interface DemoStep { step: string; ok: boolean; skipped?: boolean; key?: string; error?: string }
 export interface SimulateResult { steps: DemoStep[]; ok: number; failed: number; message: string }
 export interface Space { id: string; key: string; name: string }
-export interface Project { key: string; name: string }
+export interface Project { key: string; name: string; projectTypeKey?: string }
 export interface GatherInput { reason: Reason; start: ISODate; end?: ISODate; defaultCover?: Person; note?: string }
 export interface HandoverPatch { defaultCover?: Person; start?: ISODate; end?: ISODate; note?: string; spaceId?: string }
 
@@ -121,7 +122,7 @@ function fallbackPlan(h: Handover): TakeBackPlan {
 type RovoBridge = { open?: (o: Record<string, unknown>) => Promise<void>; isEnabled?: () => Promise<boolean> };
 const rovoBridge = async (): Promise<RovoBridge | undefined> => ((await loadBridge()) as unknown as { rovo?: RovoBridge }).rovo;
 
-export async function rovoEnabled(): Promise<boolean> {
+async function rovoEnabledNow(): Promise<boolean> {
   if (IS_MOCK) return mock.rovoEnabled();
   try {
     const r = await rovoBridge();
@@ -130,6 +131,17 @@ export async function rovoEnabled(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+let rovoP: Promise<boolean> | undefined;
+/** Asked once per page load; every button that opens Rovo checks this first. */
+export const rovoEnabled = (): Promise<boolean> => (rovoP ??= rovoEnabledNow());
+
+/** true / false once known, null while asking: render a Rovo button only when it is true. */
+export function useRovo(): boolean | null {
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => { let live = true; void rovoEnabled().then((v) => live && setOn(v)); return () => { live = false; }; }, []);
+  return on;
 }
 
 export async function openRovo(prompt: string): Promise<void> {

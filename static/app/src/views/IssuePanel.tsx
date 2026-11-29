@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react';
 import type { IssueBrief } from '../../../../src/core/types';
-import { api, IS_MOCK, openRovo, readableError } from '../api';
+import { api, IS_MOCK, openRovo, readableError, useRovo } from '../api';
 import { TODAY } from '../mock/seed';
-import { firstName, fmtDate } from '../format';
-import { Avatar, Banner, BatonMark, Button, Icon, SourceMarker, Spinner, Toast } from '../ui';
+import { firstName, fmtDate, NO_COVER, rovoOffNote } from '../format';
+import { Avatar, Banner, BatonMark, Button, Icon, RovoNote, SourceMarker, Spinner, Toast } from '../ui';
 import { LedgerList } from './Ledger';
 
 export function IssuePanel({ issueKey }: { issueKey?: string }) {
   const [brief, setBrief] = useState<IssueBrief | null | undefined>(undefined);
   const [error, setError] = useState<string>();
   const [toast, setToast] = useState<string>();
+  const rovoOn = useRovo();
   useEffect(() => {
     if (!issueKey) { setBrief(null); return; }
     api.issueBrief(issueKey).then(setBrief).catch((e) => setError(readableError(e)));
@@ -35,8 +36,9 @@ export function IssuePanel({ issueKey }: { issueKey?: string }) {
       <div className="handed">
         <Avatar person={h.owner} size={24} />
         <span>
-          Handed over by <b>{firstName(h.owner)}</b> to <b>{firstName(item.cover)}</b>
+          Handed over by <b>{firstName(h.owner)}</b>{item.cover && <> to <b>{firstName(item.cover)}</b></>}
           {h.passedAt ? ` on ${fmtDate(h.passedAt, today)}` : ` from ${fmtDate(h.start, today)}`}, {status}.
+          {!item.cover && ` ${NO_COVER}`}
           {h.page && <> <a href={h.page.url} target="_blank" rel="noreferrer">Handover page</a></>}
         </span>
       </div>
@@ -49,7 +51,8 @@ export function IssuePanel({ issueKey }: { issueKey?: string }) {
       <h4>Since the handover</h4>
       <LedgerList entries={brief.ledger} today={today} />
       <div style={{ marginTop: 14 }}>
-        <Button size="sm" onClick={ask}><Icon.spark /> Ask Baton about this issue</Button>
+        {rovoOn && <Button size="sm" onClick={ask}><Icon.spark /> Ask Baton about this issue</Button>}
+        {rovoOn === false && <RovoNote>{rovoOffNote('handover')}</RovoNote>}
       </div>
       {toast && <Toast onDone={() => setToast(undefined)}>{toast}</Toast>}
     </div>

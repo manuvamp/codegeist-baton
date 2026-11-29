@@ -2,7 +2,7 @@ import type { LedgerEntry, Person } from '../../../../src/core/types';
 import { firstName, fmtDate } from '../format';
 
 export function ledgerText(e: LedgerEntry, me?: Person): string {
-  const who = e.actor ? (me && e.actor.accountId === me.accountId ? 'You' : firstName(e.actor)) : 'Someone';
+  const who = e.actor ? (me && e.actor.accountId === me.accountId ? 'You' : firstName(e.actor)) : 'A teammate';
   switch (e.type) {
     case 'status_changed':
       return `${who} moved it ${e.from ? `from ${e.from} ` : ''}to ${e.to ?? 'a new status'}`;

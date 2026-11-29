@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
 import type { Handover, LedgerEntry, WorkItem } from '../../../../src/core/types';
-import { api, openRovo, readableError, type AppContext } from '../api';
-import { addDays, firstName, fmtDate, numWord, plural } from '../format';
-import { Avatar, Banner, BatonMark, Button, Icon, RiskChip, SourceMarker, StatusLozenge, Toast } from '../ui';
+import { api, openRovo, readableError, useRovo, type AppContext } from '../api';
+import { addDays, firstName, fmtDate, numWord, plural, rovoOffNote } from '../format';
+import { Avatar, Banner, BatonMark, Button, Icon, RiskChip, RovoNote, SourceMarker, StatusLozenge, Toast } from '../ui';
 import { LedgerList } from './Ledger';
 import { SimulateDemo } from './SimulateDemo';
 
 export function CoveringTab({ ctx, onDemo }: { ctx: AppContext; onDemo: () => void }) {
   const [error, setError] = useState<string>();
   const [toast, setToast] = useState<string>();
+  const rovoOn = useRovo();
   const ask = async (prompt: string) => {
     setError(undefined);
     try {
@@ -25,7 +26,7 @@ export function CoveringTab({ ctx, onDemo }: { ctx: AppContext; onDemo: () => vo
         <BatonMark size={40} />
         <h3>You are not covering anyone right now</h3>
         <p>When a teammate passes you the baton, their work shows up here: the state of play for each item and everything that has happened since. You get one mention on their handover page, not one per issue.</p>
-        <Button onClick={onDemo}>Load demo data to try Baton</Button>
+        {!ctx.active && !ctx.returned && <Button onClick={onDemo}>Load demo data to try Baton</Button>}
         <SimulateDemo h={ctx.active} />
       </div>
     );
@@ -35,7 +36,8 @@ export function CoveringTab({ ctx, onDemo }: { ctx: AppContext; onDemo: () => vo
       <h2 className="title">Covering</h2>
       <p className="lede">Work your teammates handed to you, with what has happened since they left.</p>
       {error && <Banner onDismiss={() => setError(undefined)}>{error}</Banner>}
-      {ctx.covering.map((h) => <CoverBlock key={h.id} h={h} ctx={ctx} onAsk={ask} />)}
+      {rovoOn === false && <p><RovoNote>{rovoOffNote('state of play')}</RovoNote></p>}
+      {ctx.covering.map((h) => <CoverBlock key={h.id} h={h} ctx={ctx} onAsk={rovoOn ? ask : undefined} />)}
       <SimulateDemo h={ctx.active} />
       {toast && <Toast onDone={() => setToast(undefined)}><Icon.spark /> {toast}</Toast>}
     </>
@@ -47,7 +49,7 @@ function needsYouThisWeek(i: WorkItem, today: string) {
   return i.risk.level === 'high' || (!!i.facts.dueDate && i.facts.dueDate <= soon);
 }
 
-function CoverBlock({ h, ctx, onAsk }: { h: Handover; ctx: AppContext; onAsk: (p: string) => void }) {
+function CoverBlock({ h, ctx, onAsk }: { h: Handover; ctx: AppContext; onAsk?: (p: string) => void }) {
   const [ledger, setLedger] = useState<LedgerEntry[] | null>(null);
   useEffect(() => { void api.getLedger(h.id).then(setLedger); }, [h.id]);
   const items = h.items.filter((i) => i.include && i.kind !== 'approval' && i.cover?.accountId === ctx.me.accountId);
@@ -85,7 +87,7 @@ function CoverBlock({ h, ctx, onAsk }: { h: Handover; ctx: AppContext; onAsk: (p
                     {it.facts.dueDate && <span>Due {fmtDate(it.facts.dueDate, ctx.today)}</span>}
                   </div>
                 </div>
-                {it.key && (
+                {it.key && onAsk && (
                   <Button size="sm" onClick={() => onAsk(`What do I need to know about ${it.key}?`)}><Icon.spark /> Ask Baton</Button>
                 )}
               </div>

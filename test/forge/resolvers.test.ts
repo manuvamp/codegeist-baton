@@ -8,6 +8,7 @@ import { MemoryStore } from '../../src/core/store';
 import { Repo } from '../../src/core/repo';
 import { createHandlers } from '../../src/forge/resolvers';
 import { siteUrlFor } from '../../src/forge/service';
+import { failedSteps } from '../../src/core/results';
 import type { Handover } from '../../src/core/types';
 
 const NOW = new Date('2026-12-20T09:00:00.000Z');
@@ -269,8 +270,14 @@ describe('review fixes', () => {
     const h = (await handlers.pass({ id: 'h1' }, as(OWNER))) as Handover;
     expect(h.status).toBe('active');
     expect(h.page).toBeUndefined();
-    expect(h.results!.find((r) => r.itemId === 'page')).toMatchObject({ ok: false, error: expect.stringMatching(/^Skipped: Confluence is not available/) });
+    expect(h.results!.find((r) => r.itemId === 'page')).toMatchObject({ ok: false, skipped: true, error: expect.stringMatching(/^Skipped: Confluence is not available/) });
     expect(h.results!.filter((r) => r.itemId !== 'page').every((r) => r.ok)).toBe(true);
+    expect(failedSteps(h.results)).toHaveLength(0); // skipped on purpose: nothing to retry
+    // Retry failed has nothing to do: it returns the handover as it is and touches nothing.
+    fake.calls.length = 0;
+    const again = (await handlers.retryFailed({ id: 'h1' }, as(OWNER))) as Handover;
+    expect(again.results).toEqual(h.results);
+    expect(fake.calls.filter((c) => c.method !== 'GET')).toHaveLength(0);
     expect(fake.calls.some((c) => c.path === '/wiki/api/v2/pages')).toBe(false);
   });
 
@@ -345,5 +352,41 @@ describe('review fixes', () => {
     expect(await siteUrlFor({ accountId: 'a', cloudId: 'c-1' })).toBe('https://site2.atlassian.net');
     expect(await siteUrlFor({ accountId: 'a', cloudId: 'c-1' })).toBe('https://site2.atlassian.net'); // cached
     expect(await siteUrlFor({ accountId: 'a', cloudId: 'c-2' })).toBe('https://site3.atlassian.net');
+  });
+});
+
+describe('no cover', () => {
+  beforeEach(() => {
+    fake.reset();
+    fakePassEndpoints();
+  });
+
+  it('a pass with an item that has no cover records it as skipped, still comments, and retries nothing', async () => {
+    const base = draftHandover();
+    const items = base.items.filter((i) => i.kind === 'issue').map((i) => {
+      const { cover: _c, ...rest } = i;
+      return { ...rest, mode: 'assign' as const }; // an old draft: assign with no cover
+    });
+    const { handlers } = await setup(draftHandover({ items, defaultCover: undefined }));
+    const h = (await handlers.pass({ id: 'h1' }, as(OWNER))) as Handover;
+    expect(h.status).toBe('active');
+    expect(h.results!.filter((r) => r.action === 'assign').every((r) => r.skipped === true && r.ok === false)).toBe(true);
+    expect(h.results!.filter((r) => r.action === 'comment').every((r) => r.ok)).toBe(true);
+    expect(failedSteps(h.results)).toHaveLength(0);
+    expect(fake.calls.some((c) => c.path.endsWith('/assignee'))).toBe(false);
+  });
+
+  it('take back with nothing to take back still closes the handover (status returned) and writes the Returned line', async () => {
+    const base = draftHandover();
+    const { repo, handlers } = await setup(draftHandover({ status: 'active', passedAt: '2026-12-19T09:00:00.000Z', page: { id: '900', url: `${SITE}/wiki/spaces/T/pages/900`, title: 'Handover' }, items: base.items.filter((i) => i.kind === 'issue').map((i) => ({ ...i, mode: 'none' as const })) }));
+    fake
+      .on('POST', /^\/rest\/api\/3\/issue\/bulkfetch$/, () => ({ body: { issues: [issue('PROJ-1'), issue('PROJ-2')] } }))
+      .on('GET', /^\/wiki\/api\/v2\/pages\/900/, () => ({ body: { id: '900', title: 'Handover', version: { number: 1 }, body: { storage: { value: '<p>x</p>' } } } }))
+      .on('PUT', /^\/wiki\/api\/v2\/pages\/900/, () => ({ body: { id: '900' } }));
+    const out = (await handlers.takeBack({ id: 'h1', itemIds: [] }, as(OWNER))) as { handover: Handover; results: { action: string }[] };
+    expect(out.handover.status).toBe('returned');
+    expect(out.results.filter((r) => r.action === 'unassign_back')).toHaveLength(0);
+    expect(fake.calls.some((c) => c.path.endsWith('/assignee'))).toBe(false);
+    expect((await repo.getHandover('h1'))?.status).toBe('returned');
   });
 });

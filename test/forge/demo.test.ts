@@ -299,7 +299,20 @@ describe('simulateWhileAway', () => {
     expect(out.failed).toBe(1);
     expect(out.steps.find((s: any) => !s.ok)).toMatchObject({ step: 'Move to Done' });
     expect(out.steps.find((s: any) => s.step === 'Reassign back to you').ok).toBe(true);
-    expect(out.message).toMatch(/^Simulated 4 of 5/);
+    expect(out.message).toMatch(/^Simulated 4 of 5 changes\. What did not work is listed below/);
+  });
+
+  it('with no cover, skips the hand-back (not a failure) and the message says so', async () => {
+    const { repo, handlers } = await activeDemo();
+    const h = (await repo.getHandover('h1'))!;
+    await repo.saveHandover({ ...h, items: h.items.map((i) => ({ ...i, cover: undefined, mode: 'none' as const })) });
+    const out = (await handlers.simulateWhileAway({ id: 'h1' }, as(OWNER))) as any;
+    expect(out.failed).toBe(0);
+    expect(out.ok).toBe(3);
+    expect(out.steps.find((s: any) => s.step === 'Reassign back to you')).toMatchObject({ ok: false, skipped: true });
+    expect(out.message).toBe('Simulated 3 changes. (Hand-back skipped: nothing was assigned to a cover.)');
+    expect(out.message).not.toMatch(/steps/i);
+    expect(only((c) => c.method === 'PUT' && c.path.endsWith('/assignee'))).toHaveLength(0);
   });
 
   it('is owner-only, active-only and demo-only', async () => {

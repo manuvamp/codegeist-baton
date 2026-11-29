@@ -174,11 +174,13 @@ export function Modal({ title, onClose, children, footer, wide, icon }: { title:
 }
 
 // ---------- People search (default cover, "someone else") ----------
-export function useUserSearch(query: string) {
+export function useUserSearch(query: string, enabled = true) {
   const [results, setResults] = useState<Person[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
   useEffect(() => {
+    if (!enabled) return;
+    setLoading(true);
     let live = true;
     const t = setTimeout(async () => {
       setLoading(true);
@@ -193,14 +195,17 @@ export function useUserSearch(query: string) {
       }
     }, 220);
     return () => { live = false; clearTimeout(t); };
-  }, [query]);
+  }, [query, enabled]);
   return { results, loading, error };
 }
+
+/** Shown wherever the people search finds nobody besides you. */
+export const ALONE = 'Nobody else on this site yet: you can still hand over and record the state of play; pick covers later.';
 
 export function UserSearch({ id, value, onChange, placeholder }: { id: string; value?: Person; onChange: (p?: Person) => void; placeholder?: string }) {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
-  const { results, loading, error } = useUserSearch(q);
+  const { results, loading, error } = useUserSearch(q, open);
   const wrap = useRef<HTMLDivElement>(null);
   useOutside(wrap, () => setOpen(false));
   if (value && !open) {
@@ -232,7 +237,7 @@ export function UserSearch({ id, value, onChange, placeholder }: { id: string; v
         <div className="popover" id={`${id}-list`} role="listbox" style={{ width: '100%' }}>
           {loading && <div className="opt"><Spinner /> <span className="muted">Searching</span></div>}
           {error && <div className="opt r">{error}</div>}
-          {!loading && !error && results.length === 0 && <div className="opt r">No one matches “{q}”.</div>}
+          {!loading && !error && results.length === 0 && (q.trim() ? <div className="opt r">No one matches “{q}”.</div> : <div className="opt r">{ALONE}</div>)}
           {!loading && results.map((p) => (
             <button type="button" key={p.accountId} className="opt" role="option" aria-selected={false} onClick={() => { onChange(p); setOpen(false); setQ(''); }}>
               <Avatar person={p} size={24} /> <span className="n">{p.displayName}</span>
@@ -257,15 +262,15 @@ export function CoverPicker({ value, candidates, onChange, disabled, itemLabel }
   const [open, setOpen] = useState(false);
   const [searching, setSearching] = useState(false);
   const [q, setQ] = useState('');
-  const { results, loading } = useUserSearch(searching ? q : '');
+  const { results, loading } = useUserSearch(q, searching);
   const wrap = useRef<HTMLDivElement>(null);
   const close = () => { setOpen(false); setSearching(false); setQ(''); };
   useOutside(wrap, close);
   const current = candidates.find((c) => c.person.accountId === value?.accountId);
-  const why = current?.reasons[0] ?? (value ? 'Picked by you' : 'No cover yet');
+  const why = current?.reasons[0] ?? (value ? 'Picked by you' : 'No cover: stays with you');
   return (
     <div className="picker" ref={wrap} onKeyDown={(e) => { if (e.key === 'Escape') { close(); } }}>
-      <button type="button" className="picker-btn" onClick={() => setOpen(!open)} disabled={disabled} aria-haspopup="listbox" aria-expanded={open} aria-label={`Cover for ${itemLabel}: ${value?.displayName ?? 'none'}. ${why}. Change cover`}>
+      <button type="button" className="picker-btn" onClick={() => setOpen(!open)} disabled={disabled} aria-haspopup="listbox" aria-expanded={open} aria-label={`Cover for ${itemLabel}: ${value?.displayName ?? 'none chosen'}. ${why}. Change cover`}>
         <Avatar person={value} size={24} />
         <span style={{ display: 'grid', minWidth: 0 }}>
           <span className="who">{value?.displayName ?? 'Pick a cover'}</span>
@@ -286,7 +291,7 @@ export function CoverPicker({ value, candidates, onChange, disabled, itemLabel }
           ))}
           <div className="divider" />
           {!searching ? (
-            <button type="button" className="opt" onClick={() => setSearching(true)}><span className="r" style={{ paddingLeft: 4 }}>Someone else…</span></button>
+            <button type="button" className="opt" onClick={() => setSearching(true)}><span className="r" style={{ paddingLeft: 4 }}>Search people…</span></button>
           ) : (
             <div className="search">
               <label className="sr-only" htmlFor="cover-search">Search people</label>
@@ -302,6 +307,23 @@ export function CoverPicker({ value, candidates, onChange, disabled, itemLabel }
       )}
     </div>
   );
+}
+
+/** The quiet line that stands in for a Rovo button when Rovo is off: reads as a choice, not a gap. */
+export function RovoNote({ children }: { children: ReactNode }) {
+  return <span className="note-inline rovo-note" role="note">{children}</span>;
+}
+
+/** Whole seconds since `active` became true; 0 while inactive. */
+export function useElapsed(active: boolean): number {
+  const [s, setS] = useState(0);
+  useEffect(() => {
+    if (!active) { setS(0); return; }
+    const start = Date.now();
+    const t = setInterval(() => setS(Math.floor((Date.now() - start) / 1000)), 1000);
+    return () => clearInterval(t);
+  }, [active]);
+  return s;
 }
 
 export function Toast({ children, onDone }: { children: ReactNode; onDone: () => void }) {

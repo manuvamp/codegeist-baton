@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { Handover, PassResult, Recap, RecapLine, TakeBackPlan } from '../../../../src/core/types';
-import { api, openRovo, readableError, type AppContext } from '../api';
-import { firstName, fmtDate, fmtRange, joinNames, plural } from '../format';
-import { Avatar, Banner, BatonMark, Button, Icon, Modal, Spinner, Toast } from '../ui';
+import { api, openRovo, readableError, useRovo, type AppContext } from '../api';
+import { firstName, fmtDate, fmtRange, joinNames, plural, rovoOffNote } from '../format';
+import { Avatar, Banner, BatonMark, Button, Icon, Modal, RovoNote, Spinner, Toast } from '../ui';
 import { SimulateDemo } from './SimulateDemo';
 
 export function WelcomeBackTab({ ctx, onReturned }: { ctx: AppContext; onReturned: (h: Handover) => void }) {
@@ -57,7 +57,10 @@ export function WelcomeBackTab({ ctx, onReturned }: { ctx: AppContext; onReturne
           <div style={{ flex: 1, minWidth: 240 }}>
             <h2 className="title">{dueBack ? 'Welcome back.' : 'Back already?'}</h2>
             <div className="muted">
-              Your work is with {firstName(h.defaultCover)} {fmtRange(h.start, h.end, ctx.today)}. Baton has been keeping notes. Read what happened while you were out, then take your work back when you are ready.
+              {hasCover(h)
+                ? <>Your work is with {firstName(h.defaultCover ?? h.items.find((i) => i.cover)?.cover)} {fmtRange(h.start, h.end, ctx.today)}. Baton has been keeping notes. </>
+                : <>No cover was chosen, so your work stayed with you {fmtRange(h.start, h.end, ctx.today)} and Baton only recorded what happened. </>}
+              Read what happened while you were out, then close the handover when you are ready.
             </div>
           </div>
           <Button kind="primary" size="lg" onClick={load} loading={loading}>{loading ? 'Reading what happened…' : "I'm back"}</Button>
@@ -75,12 +78,17 @@ export function WelcomeBackTab({ ctx, onReturned }: { ctx: AppContext; onReturne
   );
 }
 
+/** Does any item (or the default) name a cover? When not, the wording never mentions one. */
+function hasCover(h: Handover): boolean {
+  return !!h.defaultCover || h.items.some((i) => i.include && i.kind !== 'approval' && i.cover);
+}
+
 const SECTIONS: { key: keyof Pick<Recap, 'waitingOnYou' | 'cameBack' | 'decided' | 'closed' | 'stillWithCover' | 'quiet'>; title: (cover: string) => string; urgent?: boolean; compact?: boolean }[] = [
   { key: 'waitingOnYou', title: () => 'Waiting on you', urgent: true },
   { key: 'cameBack', title: () => 'Came back to you' },
   { key: 'decided', title: () => 'Decided' },
   { key: 'closed', title: () => 'Closed' },
-  { key: 'stillWithCover', title: (c) => `Still with ${c}` },
+  { key: 'stillWithCover', title: (c) => (c ? `Still with ${c}` : 'Still moving') },
   { key: 'quiet', title: () => 'Quiet', compact: true },
 ];
 
@@ -90,7 +98,9 @@ function Letter({ recap, h, ctx, onTakenBack }: { recap: Recap; h: Handover; ctx
   const [showTake, setShowTake] = useState(false);
   const coverIds = new Set(h.items.filter((i) => i.include && i.kind !== 'approval' && i.cover).map((i) => i.cover!.accountId));
   // One cover: "Still with Ryan". Several: the lines name who has each item.
-  const cover = coverIds.size > 1 ? 'your covers' : firstName(recap.cover ?? h.defaultCover);
+  const covered = hasCover(h);
+  const cover = !covered ? '' : coverIds.size > 1 ? 'your covers' : firstName(recap.cover ?? h.defaultCover ?? h.items.find((i) => i.cover)?.cover);
+  const rovoOn = useRovo();
   const catchUp = async () => {
     setError(undefined);
     try {
@@ -112,11 +122,11 @@ function Letter({ recap, h, ctx, onTakenBack }: { recap: Recap; h: Handover; ctx
         </div>
         <h2 id="wb-title">Welcome back, {firstName(recap.owner)}.</h2>
         <p className="headline">
-          {cap(headline.replace(/\.$/, ''))}. {coverIds.size > 1 ? 'Your covers' : cover} had your back; here is what happened, most important first.
+          {cap(headline.replace(/\.$/, ''))}. {covered ? `${coverIds.size > 1 ? 'Your covers' : cover} had your back; here is what happened, most important first.` : 'No cover was chosen, so Baton only recorded it; here is what happened, most important first.'}
         </p>
         <nav className="tally" aria-label="Sections">
           {SECTIONS.map((s) => recap[s.key].length > 0 && (
-            <a key={s.key} href={`#wb-${s.key}`} className={s.urgent ? 'urgent' : ''}>{recap[s.key].length} {s.key === 'stillWithCover' ? `still with ${cover}` : s.title(cover).toLowerCase()}</a>
+            <a key={s.key} href={`#wb-${s.key}`} className={s.urgent ? 'urgent' : ''}>{recap[s.key].length} {s.title(cover).toLowerCase()}</a>
           ))}
         </nav>
 
@@ -139,10 +149,11 @@ function Letter({ recap, h, ctx, onTakenBack }: { recap: Recap; h: Handover; ctx
 
         <div className="signoff">
           <BatonMark size={28} />
-          <div className="who">Kept by Baton from Jira and Confluence. Ask for more detail, or take your work back in one step.</div>
-          <Button onClick={catchUp}><Icon.spark /> Catch me up with Rovo</Button>
+          <div className="who">Kept by Baton from Jira{h.page ? ' and Confluence' : ''}. {rovoOn === false ? 'Take your work back in one step.' : 'Ask for more detail, or take your work back in one step.'}</div>
+          {rovoOn && <Button onClick={catchUp}><Icon.spark /> Catch me up with Rovo</Button>}
           <Button kind="primary" onClick={() => setShowTake(true)}><Icon.back /> Take my work back</Button>
         </div>
+        {rovoOn === false && <p className="rovo-quiet"><RovoNote>{rovoOffNote('recap')}</RovoNote></p>}
       </article>
       {showTake && <TakeBackModal h={h} onClose={() => setShowTake(false)} onDone={onTakenBack} />}
       {toast && <Toast onDone={() => setToast(undefined)}><Icon.spark /> {toast}</Toast>}
@@ -162,7 +173,7 @@ function Line({ l, today, decided }: { l: RecapLine; today: string; decided?: bo
         <blockquote className="decision">
           {l.quote}
           <footer>
-            <Avatar person={l.actor} size={18} /> {l.actor?.displayName ?? 'Someone'}{l.at ? `, ${fmtDate(l.at, today)}` : ''}
+            {l.actor && <Avatar person={l.actor} size={18} />} {[l.actor?.displayName, l.at ? fmtDate(l.at, today) : ''].filter(Boolean).join(', ')}
           </footer>
         </blockquote>
       ) : (
@@ -180,6 +191,7 @@ function TakeBackModal({ h, onClose, onDone }: { h: Handover; onClose: () => voi
   const back = plan?.steps.filter((s) => s.action === 'reassign_to_owner') ?? [];
   const alone = plan?.steps.filter((s) => s.action === 'leave_alone') ?? [];
   const cover = coverNames(h, back.map((s) => s.itemId));
+  const nothing = !!plan && back.length === 0;
   const go = async () => {
     setBusy(true);
     setError(undefined);
@@ -192,19 +204,20 @@ function TakeBackModal({ h, onClose, onDone }: { h: Handover; onClose: () => voi
   };
   return (
     <Modal
-      title="Take your work back?"
+      title={nothing ? 'Close the handover?' : 'Take your work back?'}
       onClose={busy ? () => undefined : onClose}
       footer={<>
         <Button kind="subtle" onClick={onClose} disabled={busy}>Not yet</Button>
-        <Button kind="primary" onClick={go} loading={busy} disabled={!plan}>{busy ? 'Taking it back…' : `Take back ${plural(back.length, 'issue')}`}</Button>
+        <Button kind="primary" onClick={go} loading={busy} disabled={!plan}>{busy ? (nothing ? 'Closing…' : 'Taking it back…') : nothing ? 'Mark handover as returned' : `Take back ${plural(back.length, 'issue')}`}</Button>
       </>}
     >
       {error && <Banner>{error}</Banner>}
       {!plan ? <div className="center"><Spinner size="lg" /> Checking where everything is now…</div> : (
         <>
-          <p style={{ marginTop: 0 }}>Baton will reassign these to you and leave {cover} a short thank-you comment on each:</p>
+          {nothing
+            ? <p style={{ marginTop: 0 }}><b>Nothing to take back:</b> no items were reassigned while you were away. You can still close the handover.</p>
+            : <p style={{ marginTop: 0 }}>Baton will reassign these to you and leave {cover} a short thank-you comment on each:</p>}
           <ul className="plan">
-            {back.length === 0 && <li className="notice">Nothing is still assigned to your cover by Baton.</li>}
             {back.map((s) => (
               <li key={s.itemId}>
                 <span className="ic"><Icon.back /></span>
@@ -214,7 +227,7 @@ function TakeBackModal({ h, onClose, onDone }: { h: Handover; onClose: () => voi
           </ul>
           {alone.length > 0 && (
             <>
-              <p>Left as they are:</p>
+              <p>{nothing ? 'Where everything is:' : 'Left as they are:'}</p>
               <ul className="plan">
                 {alone.map((s) => (
                   <li key={s.itemId}>
@@ -225,7 +238,7 @@ function TakeBackModal({ h, onClose, onDone }: { h: Handover; onClose: () => voi
               </ul>
             </>
           )}
-          <p className="muted small" style={{ marginBottom: 0 }}>The handover page gets a “Returned” line. Jira sends its usual assignment emails.</p>
+          <p className="muted small" style={{ marginBottom: 0 }}>{[h.page ? 'The handover page gets a “Returned” line.' : '', nothing ? '' : 'Jira sends its usual assignment emails.'].filter(Boolean).join(' ') || 'Closing records the return date; no issue changes.'}</p>
         </>
       )}
     </Modal>
@@ -240,15 +253,16 @@ function TakenBack({ res, today }: { res: { handover: Handover; results: PassRes
   return (
     <div className="success-hero">
       <div className="baton-hand" aria-hidden="true">
-        <Avatar person={h.defaultCover} size={40} />
-        <span className="arrow"><Icon.arrow /></span>
+        {back.size > 0 && h.defaultCover && <><Avatar person={h.defaultCover} size={40} /><span className="arrow"><Icon.arrow /></span></>}
         <BatonMark size={40} />
         <span className="arrow"><Icon.arrow /></span>
         <Avatar person={h.owner} size={40} />
       </div>
       <div className="eyebrow" style={{ marginBottom: 6 }}>Handover returned · {fmtDate(h.returnedAt ?? today, today)}</div>
-      <h2>Your work is back with you.</h2>
-      <p>{plural(back.size, 'issue')} reassigned to you, and {coverNames(h, [...back])} {back.size ? 'got a thank-you on each' : 'had nothing to hand back'}. Everything someone else moved on was left alone.</p>
+      <h2>{back.size ? 'Your work is back with you.' : 'Handover returned.'}</h2>
+      {back.size
+        ? <p>{plural(back.size, 'issue')} reassigned to you, and {coverNames(h, [...back])} got a thank-you on each. Everything anyone else moved on was left alone.</p>
+        : <p>Nothing to take back: no items were reassigned while you were away. Your handover is marked as returned{h.page ? ' and the handover page has its Returned line' : ''}.</p>}
       {failed.length > 0 && <div style={{ marginTop: 16 }}><Banner kind="warning">{plural(failed.length, 'step')} did not go through: {failed.map((f) => f.error).filter(Boolean).join(' ')}</Banner></div>}
       <ul className="results" style={{ marginTop: 20 }}>
         {h.items.filter((i) => back.has(i.id)).map((i) => (
@@ -268,7 +282,7 @@ function TakenBack({ res, today }: { res: { handover: Handover; results: PassRes
 function coverNames(h: Handover, itemIds: string[]): string {
   const ids = new Set(itemIds);
   const names = [...new Set(h.items.filter((i) => ids.has(i.id) && i.cover).map((i) => firstName(i.cover)))];
-  return names.length ? joinNames(names) : firstName(h.defaultCover);
+  return names.length ? joinNames(names) : h.defaultCover ? firstName(h.defaultCover) : 'your cover';
 }
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

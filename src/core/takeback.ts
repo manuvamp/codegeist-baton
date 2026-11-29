@@ -42,8 +42,9 @@ export function planTakeBack(handover: Handover, current: JiraIssue[]): TakeBack
     const base = { itemId: item.id, key: item.key, title: item.title };
     const leave = (why: string): void => void steps.push({ ...base, action: 'leave_alone', why });
     if (item.mode === 'watch') { leave('Watch only'); continue; }
-    if (item.mode !== 'assign') { leave('Not handed over'); continue; }
-    if (!assignSucceeded(handover, item) || !item.cover) { leave('Baton did not reassign it, so it stayed with you'); continue; }
+    if (item.mode !== 'assign') { leave(item.cover ? 'Left with you (set to Leave)' : 'Stays with you: no cover was chosen'); continue; }
+    if (!item.cover) { leave('Stays with you: no cover was chosen'); continue; }
+    if (!assignSucceeded(handover, item)) { leave('Baton did not reassign it, so it stayed with you'); continue; }
     const cur = item.key ? byKey.get(item.key) : undefined;
     if (!cur) { leave('Could not read it now, so Baton will not touch it'); continue; }
     if (cur.fields.status?.statusCategory?.key === 'done') { leave('Closed'); continue; }

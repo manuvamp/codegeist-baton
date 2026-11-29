@@ -13,7 +13,17 @@ function parseUTC(d: ISODate): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-export const firstName = (p?: Person | null): string => (p?.displayName?.trim().split(/\s+/)[0] || 'Someone');
+/**
+ * First word of a display name. Only for people who exist: callers handle a missing cover or actor
+ * themselves. A generic demo actor ("a colleague (demo)") keeps its whole name, so it never shrinks to "a".
+ */
+export function firstName(p?: Person | null): string {
+  const n = p?.displayName?.trim();
+  if (!n) return 'A teammate';
+  const first = n.split(/\s+/)[0]!;
+  if (/^(a|an|the)$/i.test(first) && /\(demo\)$/.test(n)) return n.charAt(0).toUpperCase() + n.slice(1);
+  return first;
+}
 
 /** Reference "today" for outputs that take no date: the day the handover was passed (or created). */
 const refDay = (h: Handover): ISODate => (h.passedAt ?? h.createdAt ?? h.start).slice(0, 10);
@@ -40,11 +50,18 @@ export function needsYouThisWeek(item: WorkItem, h: Handover): boolean {
 
 const things = (n: number): string => `${n} ${n === 1 ? 'thing' : 'things'}`;
 
+/** The briefing when nobody was chosen as cover: the work stays with the owner and Baton only records it. */
+export function noCoverBriefing(h: Handover, n: number): string {
+  const owner = firstName(h.owner);
+  return `${owner} is handing over ${things(n)}. No cover was chosen: everything stays with ${owner}, and Baton only records it.`;
+}
+
 /** "You are covering 6 things for Manu until Jan 4. 2 need you this week." */
 export function briefingLine(h: Handover, today: ISODate, coverId?: string): string {
   const items = handedItems(h, coverId);
   const k = items.filter((i) => needsYouThisWeek(i, h)).length;
   const owner = firstName(h.owner);
+  if (!coverId && !h.defaultCover && !items.some((i) => i.cover)) return noCoverBriefing(h, items.length);
   const first =
     h.reason === 'leave' && h.end
       ? `You are covering ${things(items.length)} for ${owner} until ${formatDate(h.end, today)}.`
@@ -95,13 +112,13 @@ function modeLabel(i: WorkItem): string {
   const c = i.cover ? firstName(i.cover) : undefined;
   switch (i.mode) {
     case 'assign':
-      return c ? `Assigned to ${c}` : 'Assigned to the cover';
+      return c ? `Assigned to ${c}` : 'No cover chosen';
     case 'watch':
-      return c ? `${c} is watching` : 'Watched';
+      return c ? `${c} is watching` : 'No cover chosen';
     case 'comment':
-      return c ? `Page comment for ${c}` : 'Page comment';
+      return c ? `Page comment for ${c}` : 'No cover chosen';
     default:
-      return 'For reference only';
+      return c ? 'For reference only' : 'Stays with the owner';
   }
 }
 
@@ -225,7 +242,7 @@ export function renderHandoverPage(h: Handover, opts: { today: ISODate; siteUrl:
           return `<p>${userLink(c)}, ${esc(line.charAt(0).toLowerCase() + line.slice(1))}</p>`;
         })
         .join('')
-    : `<p>${esc(`${firstName(h.owner)} is handing over ${things(handed.length)}. No cover has been chosen yet.`)}</p>`;
+    : `<p>${esc(noCoverBriefing(h, handed.length))}</p>`;
   parts.push(
     `<ac:structured-macro ac:name="info" ac:schema-version="1"><ac:rich-text-body>` +
       briefing +
@@ -299,7 +316,7 @@ function handedOverSentence(item: WorkItem, h: Handover): string {
         ? `${owner} moves to a new role on ${formatDate(h.start, day)}`
         : `${owner} leaves on ${formatDate(h.start, day)}`;
   const cover = coverClause(item);
-  return cover ? `${away}, and ${cover}.` : `${away}. No cover was named for it.`;
+  return cover ? `${away}, and ${cover}.` : `${away}. No cover was chosen: it stays with ${owner}, and Baton only records it.`;
 }
 
 export function issueHandoverComment(item: WorkItem, h: Handover, pageUrl?: string): AdfDoc {

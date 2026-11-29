@@ -8,6 +8,7 @@ import { dedupeEntries, demoActor, userToPerson } from '../core/ledger';
 import { Repo, type DemoState } from '../core/repo';
 import { buildRecap } from '../core/recap';
 import { planTakeBack } from '../core/takeback';
+import { modeForCover } from '../core/cover';
 import { issueHandoverComment, pageHandoverComment, renderHandoverPage, returnedStatusHtml, thanksComment } from '../core/render';
 import { KvsStore } from './kvsStore';
 import { isAuthError, mapLimit, RestError, todayUTC, addDays } from './http';
@@ -213,10 +214,14 @@ export function applyPatches(h: Handover, patches: ItemPatch[], now: string): Ha
     const patch = byId.get(item.id);
     if (!patch) return item;
     const next: WorkItem = { ...item };
-    if (patch.cover === null) delete next.cover;
-    else if (patch.cover !== undefined) {
+    if (patch.cover === null) {
+      delete next.cover;
+      if (patch.mode === undefined) next.mode = 'none'; // no cover, nothing to do: Baton only records it
+    } else if (patch.cover !== undefined) {
       const cover = checkPerson(patch.cover)!;
       if (cover.accountId === h.owner.accountId) throw new Error('You cannot cover your own work. Pick someone else.');
+      // The first cover on an item that had none turns "Baton only records it" into the usual action.
+      if (!item.cover && item.mode === 'none' && patch.mode === undefined) next.mode = modeForCover(item, cover, h.owner.accountId);
       next.cover = cover;
     }
     if (patch.mode !== undefined) {
@@ -279,6 +284,10 @@ export function applyRovoLines(
 const resultKey = (itemId: string, action: PassResult['action']): string => `${itemId}|${action}`;
 const PASS_LOCK_MS = 60_000;
 export const CONFLUENCE_SKIPPED = 'Skipped: Confluence is not available, so Baton did not create the handover page.';
+export const NO_COVER_SKIPPED = 'Skipped: no cover was chosen for this item, so Baton only recorded it.';
+
+/** Thrown inside a pass step to leave that step out on purpose: recorded as skipped, not as a failure. */
+class SkipStep extends Error {}
 
 /**
  * Pass the baton (DESIGN Act 1 step 6). Idempotent: actions already recorded as ok are skipped,
@@ -309,7 +318,7 @@ export async function runPass(deps: Deps, h0: Handover, siteUrl: string): Promis
       return true;
     } catch (e) {
       if (isAuthError(e)) throw e;
-      results.set(k, { itemId, action, ok: false, error: errMsg(e) });
+      results.set(k, e instanceof SkipStep ? { itemId, action, ok: false, skipped: true, error: e.message } : { itemId, action, ok: false, error: errMsg(e) });
       return false;
     }
   };
@@ -340,7 +349,7 @@ export async function runPass(deps: Deps, h0: Handover, siteUrl: string): Promis
           }
         }
         // No Confluence (or no space the user can create in): skip the page, the Jira steps still run.
-        if (!spaceId) throw new Error(CONFLUENCE_SKIPPED);
+        if (!spaceId) throw new SkipStep(CONFLUENCE_SKIPPED);
         const rendered = renderHandoverPage(h, { today, siteUrl });
         let page: confluence.V2Page;
         try {
@@ -364,13 +373,13 @@ export async function runPass(deps: Deps, h0: Handover, siteUrl: string): Promis
       await step(item.id, 'comment', () => jira.addComment('user', key, issueHandoverComment(item, h, pageUrl)).then(() => undefined));
       if (item.mode === 'assign') {
         const assigned = await step(item.id, 'assign', async () => {
-          if (!item.cover) throw new Error('Pick a cover person first.');
+          if (!item.cover) throw new SkipStep(NO_COVER_SKIPPED);
           await jira.assignIssue('user', key, item.cover.accountId);
         });
         if (assigned) await step(item.id, 'watch', () => jira.addWatcher('user', key, h.owner.accountId));
       } else if (item.mode === 'watch') {
         await step(item.id, 'watch', async () => {
-          if (!item.cover) throw new Error('Pick a cover person first.');
+          if (!item.cover) throw new SkipStep(NO_COVER_SKIPPED);
           await jira.addWatcher('user', key, item.cover.accountId);
         });
       }
@@ -469,7 +478,7 @@ export async function runTakeBack(deps: Deps, h0: Handover, itemIds?: string[]):
   const keys = h.items.filter((i) => i.kind === 'issue' && i.include && i.key).map((i) => i.key!);
   const current = keys.length ? await jira.getIssues('user', keys) : [];
   const plan = planTakeBack(h, current);
-  const wanted = Array.isArray(itemIds) && itemIds.length ? new Set(itemIds) : undefined;
+  const wanted = Array.isArray(itemIds) ? new Set(itemIds) : undefined; // [] means nothing to take back: only close the handover
   const steps = plan.steps.filter((s) => s.action === 'reassign_to_owner' && (!wanted || wanted.has(s.itemId)));
   const byId = new Map(h.items.map((i) => [i.id, i]));
   const results: PassResult[] = [];
@@ -555,6 +564,7 @@ export interface DemoStep {
   step: string;
   ok: boolean;
   key?: string; // issue key or page id the step is about
+  skipped?: boolean; // left out on purpose (not a failure): `error` then says why
   error?: string;
 }
 
@@ -815,19 +825,21 @@ export async function simulateWhileAway(
       const fromName = fresh.get(back.key!)?.fields.assignee?.displayName ?? back.cover?.displayName;
       recorded.push({ handoverId: h.id, issueKey: back.key!, type: 'assignee_changed', at: iso(deps.clock()), actor: h.owner, ...(fromName ? { from: fromName } : {}), to: h.owner.displayName, toId: ownerId });
     });
-  } else steps.push({ step: 'Reassign back to you', ok: false, error: 'No demo issue is assigned to a cover right now.' });
+  } else steps.push({ step: 'Reassign back to you', ok: false, skipped: true, error: 'Skipped: nothing was assigned to a cover.' });
 
   if (recorded.length) await deps.repo.appendLedger(h.id, recorded);
 
   const ok = steps.filter((s) => s.ok).length;
-  const failed = steps.length - ok;
+  const skipped = steps.filter((s) => s.skipped && !s.ok).length;
+  const failed = steps.length - ok - skipped;
+  const skipNote = skipped ? ' (Hand-back skipped: nothing was assigned to a cover.)' : '';
   return {
     steps,
     ok,
     failed,
     message: failed
-      ? `Simulated ${ok} of ${steps.length} changes. Open the steps for what did not work.`
-      : `Simulated ${ok} changes. They are in Baton's ledger and the Welcome back recap now.`,
+      ? `Simulated ${ok} of ${ok + failed} changes. What did not work is listed below.${skipNote}`
+      : `Simulated ${ok} changes.${skipNote || " They are in Baton's ledger and the Welcome back recap now."}`,
   };
 }
 

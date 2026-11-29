@@ -122,8 +122,9 @@ export interface SourceStatus {
 export interface PassResult {
   itemId: string;
   action: 'comment' | 'assign' | 'watch' | 'property' | 'page' | 'page_comment' | 'unassign_back' | 'thanks_comment';
-  ok: boolean;
-  error?: string;
+  ok: boolean; // false for a step that did not happen, whether it failed or was skipped on purpose
+  skipped?: boolean; // true when the step was left out on purpose (no Confluence, no cover): not a failure, never retried
+  error?: string; // for a skipped step: the plain-words reason
 }
 
 export interface Handover {

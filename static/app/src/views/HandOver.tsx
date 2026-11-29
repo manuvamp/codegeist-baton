@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Handover, ItemPatch, Person, Reason, RiskLevel, WorkItem } from '../../../../src/core/types';
-import { api, openRovo, readableError, rovoEnabled, type AppContext, type Space } from '../api';
+import { api, openRovo, readableError, useRovo, type AppContext, type Space } from '../api';
 import { addDays, firstName, fmtRange, joinNames, numWord, plural, REASON_LABEL } from '../format';
 import { storageToSafeHtml } from '../storage';
-import { Banner, BatonMark, Button, Icon, Modal, Segmented, Spinner, Toast, UserSearch } from '../ui';
+import { ALONE, Banner, BatonMark, Button, Icon, Modal, Segmented, Spinner, Toast, UserSearch } from '../ui';
 import { DemoCallout } from './DemoData';
 import { ItemCard } from './ItemCard';
 import { SuccessView } from './Success';
@@ -30,6 +30,9 @@ function HandoverForm({ ctx, onGathered, onDemoDone }: { ctx: AppContext; onGath
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState(0);
   const [error, setError] = useState<string>();
+  const [alone, setAlone] = useState(false); // the people search finds nobody besides you
+
+  useEffect(() => { void api.searchUsers('').then((r) => setAlone(r.length === 0)).catch(() => undefined); }, []);
 
   useEffect(() => {
     if (!busy) return;
@@ -107,7 +110,7 @@ function HandoverForm({ ctx, onGathered, onDemoDone }: { ctx: AppContext; onGath
         <div className="field">
           <label htmlFor="cover">Default cover</label>
           <UserSearch id="cover" value={cover} onChange={setCover} placeholder="Who covers for you, unless Baton suggests someone closer?" />
-          <span className="hint">Baton suggests a better person per item when someone knows it well, and says why.</span>
+          <span className="hint">{alone && !cover ? ALONE : 'Baton suggests a better person per item when someone knows it well, and says why. Optional: with no cover, Baton only records the state of play.'}</span>
         </div>
         <div className="field">
           <label htmlFor="note">Note for your cover <span className="muted">(optional)</span></label>
@@ -131,7 +134,8 @@ const GROUPS: { level: RiskLevel; title: string; hint: string }[] = [
 
 function Results({ h, ctx, onChange: onChangeProp }: { h: Handover; ctx: AppContext; onChange: (h: Handover | undefined) => void }) {
   const [error, setError] = useState<string>();
-  const [rovoOn, setRovoOn] = useState<boolean | null>(null);
+  const rovoOn = useRovo();
+  const [confluence, setConfluence] = useState<{ spaces?: Space[]; failed: boolean }>({ failed: false });
   const [polling, setPolling] = useState<{ until: number; seen: number } | null>(null);
   const [flash, setFlash] = useState<Set<string>>(new Set());
   const [showPreview, setShowPreview] = useState(false);
@@ -144,13 +148,17 @@ function Results({ h, ctx, onChange: onChangeProp }: { h: Handover; ctx: AppCont
   changeRef.current = onChangeProp;
   const onChange = useCallback((x: Handover | undefined) => changeRef.current(x), []);
 
-  useEffect(() => { void rovoEnabled().then(setRovoOn); }, []);
+  useEffect(() => {
+    api.listSpaces().then((spaces) => setConfluence({ spaces, failed: false })).catch(() => setConfluence({ failed: true }));
+  }, []);
+  const noConfluence = !h.spaceId && (confluence.failed || (confluence.spaces !== undefined && confluence.spaces.length === 0));
 
   const work = h.items.filter((i) => i.kind !== 'approval');
   const approvals = h.items.filter((i) => i.kind === 'approval');
   const byLevel = (l: RiskLevel) => work.filter((i) => i.risk.level === l);
   const highCount = h.items.filter((i) => i.risk.level === 'high').length;
-  const failed = h.sourceStatus.filter((s) => !s.ok);
+  // One note per distinct message (Confluence pages and tasks fail together), without a doubled full stop.
+  const sourceNotes = [...new Set(h.sourceStatus.filter((s) => !s.ok).map((s) => (s.error ?? 'One source could not be read').trim().replace(/[.\s]+$/, '')))];
   const rovoCount = h.items.filter((i) => i.stateOfPlay.source === 'rovo').length;
 
   const patch = useCallback(async (p: ItemPatch) => {
@@ -239,10 +247,10 @@ function Results({ h, ctx, onChange: onChangeProp }: { h: Handover; ctx: AppCont
           <div className="count"><b>{byLevel('low').length + approvals.filter((a) => a.risk.level === 'low').length}</b><span>Low</span></div>
         </div>
       </div>
-      {failed.map((s) => (
-        <p key={s.source} className="source-note"><Icon.warn /> {s.error ?? 'One source could not be read'}. Everything else was gathered.</p>
+      {sourceNotes.map((note) => (
+        <p key={note} className="source-note"><Icon.info /> {note}. Everything else was gathered.</p>
       ))}
-      {failed.length === 0 && <div style={{ height: 12 }} />}
+      {sourceNotes.length === 0 && <div style={{ height: 12 }} />}
 
       {error && <Banner onDismiss={() => setError(undefined)}>{error}</Banner>}
 
@@ -272,7 +280,7 @@ function Results({ h, ctx, onChange: onChangeProp }: { h: Handover; ctx: AppCont
               <span className="muted">{list.length} · {g.hint}</span>
             </div>
             <div className="items">
-              {list.map((it) => <ItemCard key={it.id} item={it} today={ctx.today} flash={flash.has(it.id)} onPatch={patch} />)}
+              {list.map((it) => <ItemCard key={it.id} item={it} today={ctx.today} ownerId={h.owner.accountId} flash={flash.has(it.id)} onPatch={patch} />)}
             </div>
           </section>
         );
@@ -289,7 +297,7 @@ function Results({ h, ctx, onChange: onChangeProp }: { h: Handover; ctx: AppCont
                 <span className="t">
                   <span className="mono" style={{ marginRight: 8 }}>{a.key}</span>
                   <a href={a.url} target="_blank" rel="noreferrer">{a.title}</a>
-                  <div className="muted small">{a.facts.approvalName ?? 'Approval'} · requested by {a.facts.reporter?.displayName ?? 'someone'}</div>
+                  <div className="muted small">{a.facts.approvalName ?? 'Approval'} · {a.facts.reporter ? `requested by ${a.facts.reporter.displayName}` : 'requester not shown'}</div>
                 </span>
                 <a className="btn sm" href={a.url} target="_blank" rel="noreferrer">Open to decide</a>
               </li>
@@ -309,15 +317,15 @@ function Results({ h, ctx, onChange: onChangeProp }: { h: Handover; ctx: AppCont
         <Button kind="baton" onClick={() => setShowPass(true)}>Pass the baton</Button>
       </div>
 
-      {showPreview && <PreviewModal h={h} onClose={() => setShowPreview(false)} />}
-      {showPass && <PassModal h={h} onClose={() => setShowPass(false)} onPassed={(x) => { setShowPass(false); onChange(x); }} onChange={onChange} />}
+      {showPreview && <PreviewModal h={h} noConfluence={noConfluence} onClose={() => setShowPreview(false)} />}
+      {showPass && <PassModal h={h} spaces={confluence.spaces} spacesFailed={confluence.failed} onClose={() => setShowPass(false)} onPassed={(x) => { setShowPass(false); onChange(x); }} onChange={onChange} />}
       {toast && <Toast onDone={() => setToast(undefined)}><Icon.spark /> {toast}</Toast>}
     </>
   );
 }
 
 // ---------------------------------------------------------------- preview
-function PreviewModal({ h, onClose }: { h: Handover; onClose: () => void }) {
+function PreviewModal({ h, noConfluence, onClose }: { h: Handover; noConfluence: boolean; onClose: () => void }) {
   const [page, setPage] = useState<{ title: string; html: string }>();
   const [error, setError] = useState<string>();
   useEffect(() => {
@@ -328,8 +336,12 @@ function PreviewModal({ h, onClose }: { h: Handover; onClose: () => void }) {
       .catch((e) => setError(readableError(e)));
   }, [h]);
   return (
-    <Modal title="Preview the handover page" wide onClose={onClose} footer={<Button kind="primary" onClick={onClose}>Done</Button>}>
-      <p className="muted small" style={{ marginTop: 0 }}>This is the Confluence page Baton will create. Edit the cards to change it.</p>
+    <Modal title={noConfluence ? 'Handover summary (Confluence not available: Baton will not create this page)' : 'Preview the handover page'} wide onClose={onClose} footer={<Button kind="primary" onClick={onClose}>Done</Button>}>
+      <p className="muted small" style={{ marginTop: 0 }}>
+        {noConfluence
+          ? 'This site has no Confluence, so Baton will not create a page. The summary shows what it would say; the comments on your issues carry the same lines. Edit the cards to change it.'
+          : 'This is the Confluence page Baton will create. Edit the cards to change it.'}
+      </p>
       {error && <Banner>{error}</Banner>}
       {!page && !error && <div className="center"><Spinner size="lg" /> Rendering the page…</div>}
       {page && (
@@ -343,18 +355,12 @@ function PreviewModal({ h, onClose }: { h: Handover; onClose: () => void }) {
 }
 
 // ---------------------------------------------------------------- pass confirm
-function PassModal({ h, onClose, onPassed, onChange }: { h: Handover; onClose: () => void; onPassed: (h: Handover) => void; onChange: (h: Handover) => void }) {
-  const [spaces, setSpaces] = useState<Space[]>();
-  const [spaceId, setSpaceId] = useState<string | undefined>(h.spaceId);
-  const [spacesFailed, setSpacesFailed] = useState(false);
+function PassModal({ h, spaces, spacesFailed, onClose, onPassed }: { h: Handover; spaces?: Space[]; spacesFailed: boolean; onClose: () => void; onPassed: (h: Handover) => void; onChange: (h: Handover) => void }) {
+  const [picked, setPicked] = useState<string | undefined>(h.spaceId);
+  const spaceId = picked ?? spaces?.[0]?.id;
+  const setSpaceId = setPicked;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-
-  useEffect(() => {
-    api.listSpaces()
-      .then((s) => { setSpaces(s); if (!h.spaceId && s[0]) setSpaceId(s[0].id); })
-      .catch(() => setSpacesFailed(true));
-  }, [h.spaceId]);
 
   const plan = useMemo(() => buildPlan(h), [h]);
   const space = spaces?.find((s) => s.id === spaceId);
@@ -407,16 +413,16 @@ function PassModal({ h, onClose, onPassed, onChange }: { h: Handover; onClose: (
           <div className="muted"><Spinner /> Loading spaces…</div>
         )}
       </div>}
-      <p className="muted small" style={{ marginBottom: 0 }}>{coverMentionLine(h)}</p>
+      <p className="muted small" style={{ marginBottom: 0 }}>{coverMentionLine(h, noConfluence)}</p>
     </Modal>
   );
 }
 
-function coverMentionLine(h: Handover) {
+function coverMentionLine(h: Handover, noConfluence: boolean) {
   const covers = uniqCovers(h.items.filter((i) => i.include && i.kind !== 'approval'));
-  if (!covers.length) return '';
-  const names = joinNames(covers.map((c) => (c.displayName ?? '').split(' ')[0]));
-  return `${names} ${covers.length === 1 ? 'is' : 'are'} mentioned once at the top of the page. Issue comments name the cover in plain text, so nobody gets a notification per issue.`;
+  if (!covers.length) return 'No cover chosen: this stays with you, Baton only records it. Baton comments on your issues; nothing is reassigned.';
+  const names = joinNames(covers.map((c) => firstName(c)));
+  return `${names} ${covers.length === 1 ? 'is' : 'are'} ${noConfluence ? 'named in each issue comment' : 'mentioned once at the top of the page'}. Issue comments name the cover in plain text, so nobody gets a notification per issue.`;
 }
 
 function uniqCovers(items: WorkItem[]): Person[] {

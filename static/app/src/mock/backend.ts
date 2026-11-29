@@ -1,5 +1,7 @@
 // In-memory implementation of every Baton resolver, for `npm run dev`, screenshots and demos.
-// URL switches: ?scenario=fresh|draft|active|returned  ?rovo=off  ?fail=1  ?covering=0  ?slow=0  ?confluence=off
+// URL switches: ?scenario=fresh|draft|active|returned|nocover|nocover-draft  ?rovo=off  ?fail=1  ?covering=0  ?slow=0  ?confluence=off
+// Degraded single-user site (no cover, no Rovo, no Confluence): ?scenario=nocover&rovo=off&confluence=off
+//   nocover / nocover-draft: nobody else on the site, so nothing is covered. ?nocover=1 does the same for any scenario. ?people=none: empty people search only.
 import type {
   Handover,
   IssueBrief,
@@ -13,8 +15,28 @@ import type {
 } from '../../../../src/core/types';
 import { ARJUN, DANA, LEE, MANU, PEOPLE, PRIYA, ROVO_LINES, SAM, SITE, TODAY, leeHandover, seedHandover } from './seed';
 
+// A site with one user: demo comments are "on behalf of" a generic colleague, and nobody can be a cover.
+const DEMO_COLLEAGUE: Person = { accountId: 'app-baton', displayName: 'A colleague (demo)' };
+const SKIPPED_PAGE = 'Skipped: Confluence is not available, so Baton did not create the handover page.';
+
+/** The seeded handover with every cover removed: mode none, no suggestions, issues labelled as demo issues. */
+function withoutCovers(h: Handover): Handover {
+  delete h.defaultCover;
+  for (const it of h.items) {
+    delete it.cover;
+    it.candidates = [];
+    it.mode = 'none';
+    if (it.kind === 'issue') it.facts = { ...it.facts, labels: ['baton-demo'] };
+  }
+  return h;
+}
+const newManu = (id: string, cover?: Person): Handover => (noCover ? withoutCovers(seedHandover(id)) : seedHandover(id, cover));
+
 const q = new URLSearchParams(window.location.search);
-const scenario = q.get('scenario') ?? (q.get('view') === 'panel' ? 'active' : 'fresh');
+const rawScenario = q.get('scenario') ?? (q.get('view') === 'panel' ? 'active' : 'fresh');
+const noCover = rawScenario.startsWith('nocover') || q.get('nocover') === '1';
+const scenario = rawScenario === 'nocover' ? 'active' : rawScenario === 'nocover-draft' ? 'draft' : rawScenario;
+const noPeople = noCover || q.get('people') === 'none';
 const failOne = q.get('fail') === '1';
 const confluenceOff = q.get('confluence') === 'off';
 const slow = q.get('slow') !== '0';
@@ -38,14 +60,14 @@ let seq = 1;
 const newId = () => `h-${Date.now().toString(36)}-${seq++}`;
 
 (function init() {
-  if (q.get('covering') !== '0') {
+  if (q.get('covering') !== '0' && !noCover) {
     const { handover, ledger } = leeHandover();
     state.handovers[handover.id] = handover;
     state.ledgers[handover.id] = ledger;
     state.coveringIds.push(handover.id);
   }
   if (scenario === 'draft' || scenario === 'active' || scenario === 'returned') {
-    const h = seedHandover('h-manu-1');
+    const h = newManu('h-manu-1');
     state.handovers[h.id] = h;
     if (scenario === 'draft') state.draftId = h.id;
     else {
@@ -75,7 +97,9 @@ function resultsFor(it: WorkItem, h: Handover): PassResult[] {
   if (!it.include || it.kind === 'approval') return [];
   if (it.kind === 'page') return it.mode === 'comment' ? [{ itemId: it.id, action: 'page_comment', ok: true }] : [];
   const r: PassResult[] = [{ itemId: it.id, action: 'comment', ok: true }];
-  if (it.mode === 'assign') {
+  if ((it.mode === 'assign' || it.mode === 'watch') && !it.cover) {
+    r.push({ itemId: it.id, action: it.mode, ok: false, skipped: true, error: 'Skipped: no cover was chosen for this item, so Baton only recorded it.' });
+  } else if (it.mode === 'assign') {
     const fail = failOne && it.key === 'SHOP-163' && !h.results?.some((x) => x.itemId === it.id && x.action === 'assign' && x.ok);
     r.push(
       fail
@@ -83,7 +107,7 @@ function resultsFor(it: WorkItem, h: Handover): PassResult[] {
         : { itemId: it.id, action: 'assign', ok: true },
     );
   }
-  if (it.mode === 'watch') r.push({ itemId: it.id, action: 'watch', ok: true });
+  if (it.mode === 'watch' && it.cover) r.push({ itemId: it.id, action: 'watch', ok: true });
   r.push({ itemId: it.id, action: 'property', ok: true });
   return r;
 }
@@ -93,7 +117,7 @@ function doPass(h: Handover) {
   if (confluenceOff) {
     // Same as the backend: the Jira steps run, the page step is recorded as skipped.
     h.results = [
-      { itemId: 'page', action: 'page', ok: false, error: 'Skipped: Confluence is not available, so Baton did not create the handover page.' },
+      { itemId: 'page', action: 'page', ok: false, skipped: true, error: SKIPPED_PAGE },
       ...h.items.filter((it) => it.kind !== 'page').flatMap((it) => resultsFor(it, h)),
     ];
   } else {
@@ -108,6 +132,14 @@ function doPass(h: Handover) {
 }
 
 function manuLedger(id: string): LedgerEntry[] {
+  if (noCover) {
+    const d = DEMO_COLLEAGUE;
+    return [
+      { handoverId: id, issueKey: 'SHOP-142', type: 'commented', at: '2026-12-21T10:02:00Z', actor: d, excerpt: "Demo: (on behalf of a colleague) Agreed: we'll go with the 3-retry limit." },
+      { handoverId: id, issueKey: 'SHOP-142', type: 'resolved', at: '2026-12-22T15:30:00Z', actor: MANU, from: 'In Progress', to: 'Done' },
+      { handoverId: id, issueKey: 'SHOP-163', type: 'commented', at: '2027-01-02T16:45:00Z', actor: d, excerpt: 'Demo: (on behalf of a colleague) @Manu can you confirm the date before we tell the customer?', mentionsOwner: true },
+    ];
+  }
   return [
     { handoverId: id, issueKey: 'SHOP-142', type: 'commented', at: '2026-12-21T10:02:00Z', actor: ARJUN, excerpt: 'Agreed: we ship the Safari fix behind a flag for 4.12, Priya to flip it after a day of monitoring.' },
     { handoverId: id, issueKey: 'SHOP-142', type: 'status_changed', at: '2026-12-22T15:30:00Z', actor: PRIYA, from: 'In Progress', to: 'Done' },
@@ -130,13 +162,16 @@ function previewHtml(h: Handover) {
   const inc = h.items.filter((i) => i.include && i.kind !== 'approval');
   const high = inc.filter((i) => i.risk.level === 'high').length;
   const cover = h.defaultCover ?? PRIYA;
+  const lead = noCover
+    ? `<p>${esc(h.owner.displayName.split(' ')[0]!)} is handing over ${inc.length} things. No cover was chosen: everything stays with ${esc(h.owner.displayName.split(' ')[0]!)}, and Baton only records it.</p>`
+    : `<p><ac:link><ri:user ri:account-id="${cover.accountId}" /></ac:link>, you are covering ${inc.length} things for ${esc(h.owner.displayName.split(' ')[0]!)} until Jan 4. ${high} need you this week.</p>`;
   const rows = inc
     .map(
       (i) =>
-        `<tr><td><a href="${esc(i.url)}">${esc(i.key ?? 'Page')}</a> ${esc(i.title)}</td><td><ac:structured-macro ac:name="status"><ac:parameter ac:name="title">${i.risk.level.toUpperCase()}</ac:parameter></ac:structured-macro></td><td><p><strong>Stands:</strong> ${esc(i.stateOfPlay.stands)}</p><p><strong>Waiting on:</strong> ${esc(i.stateOfPlay.waitingOn)}</p><p><strong>Next:</strong> ${esc(i.stateOfPlay.next)}</p></td><td>${esc(i.cover?.displayName ?? '')}</td></tr>`,
+        `<tr><td><a href="${esc(i.url)}">${esc(i.key ?? 'Page')}</a> ${esc(i.title)}</td><td><ac:structured-macro ac:name="status"><ac:parameter ac:name="title">${i.risk.level.toUpperCase()}</ac:parameter></ac:structured-macro></td><td><p><strong>Stands:</strong> ${esc(i.stateOfPlay.stands)}</p><p><strong>Waiting on:</strong> ${esc(i.stateOfPlay.waitingOn)}</p><p><strong>Next:</strong> ${esc(i.stateOfPlay.next)}</p></td><td>${esc(i.cover?.displayName ?? 'No cover chosen')}</td></tr>`,
     )
     .join('');
-  return `<p><ac:link><ri:user ri:account-id="${cover.accountId}" /></ac:link>, you are covering ${inc.length} things for ${esc(h.owner.displayName.split(' ')[0]!)} until Jan 4. ${high} need you this week.</p>
+  return `${lead}
 <p><em>${esc(h.note ?? '')}</em></p>
 <h2>What I handed over</h2>
 <table><thead><tr><th>Item</th><th>Risk</th><th>State of play</th><th>Cover</th></tr></thead><tbody>${rows}</tbody></table>
@@ -151,6 +186,22 @@ function line(key: string, title: string, text: string, extra: Partial<Recap['wa
 }
 
 function buildRecap(h: Handover): Recap {
+  if (noCover) {
+    const d = DEMO_COLLEAGUE;
+    return {
+      handoverId: h.id,
+      owner: MANU,
+      period: { start: h.start, end: h.end ?? TODAY },
+      headline: 'While you were out (Dec 20 to Jan 4): 1 closed, 1 decision, 1 waiting on you.',
+      waitingOnYou: [line('SHOP-163', 'Promo code field accepts expired codes', 'A colleague (demo) asked you on Jan 2: "Can you confirm the date before we tell the customer?"', { actor: d, at: '2027-01-02T16:45:00Z' })],
+      cameBack: [],
+      decided: [line('SHOP-142', 'Checkout fails for saved cards on Safari', 'A colleague (demo) wrote on Dec 21: "Agreed: we\'ll go with the 3-retry limit."', { actor: d, at: '2026-12-21T10:02:00Z', quote: "Agreed: we'll go with the 3-retry limit." })],
+      closed: [line('SHOP-142', 'Checkout fails for saved cards on Safari', 'Manu closed it on Dec 22.', { actor: MANU, at: '2026-12-22T15:30:00Z' })],
+      stillWithCover: [],
+      quiet: h.items.filter((i) => i.kind === 'issue' && i.include && i.key !== 'SHOP-142' && i.key !== 'SHOP-163').map((i) => line(i.key!, i.title, 'Nothing has happened since you handed it over.')),
+      generatedAt: '2027-01-04T08:30:00.000Z',
+    };
+  }
   return {
     handoverId: h.id,
     owner: MANU,
@@ -179,6 +230,9 @@ function buildRecap(h: Handover): Recap {
 }
 
 function takeBackPlan(h: Handover): TakeBackPlan {
+  if (noCover) {
+    return { steps: h.items.filter((i) => i.kind === 'issue' && i.include).map((i) => ({ itemId: i.id, key: i.key, title: i.title, action: 'leave_alone' as const, why: 'Stays with you: no cover was chosen' })) };
+  }
   const why: Record<string, { action: 'reassign_to_owner' | 'leave_alone'; why: string }> = {
     'SHOP-163': { action: 'reassign_to_owner', why: 'Still with Priya, assigned by Baton' },
     'SHOP-118': { action: 'reassign_to_owner', why: 'Still with Priya, assigned by Baton' },
@@ -237,6 +291,7 @@ export async function handle(name: string, p: Record<string, unknown>): Promise<
     case 'searchUsers': {
       await wait(250);
       const s = String(p.query ?? '').toLowerCase().trim();
+      if (noPeople) return [];
       return clone(PEOPLE.filter((x) => !s || x.displayName.toLowerCase().includes(s)).slice(0, 10));
     }
     case 'listSpaces':
@@ -250,13 +305,14 @@ export async function handle(name: string, p: Record<string, unknown>): Promise<
     case 'listProjects':
       await wait(300);
       return [
-        { key: 'SHOP', name: 'Shop web' },
-        { key: 'MOB', name: 'Mobile app' },
+        { key: 'SAM1', name: '(Example) Billing System Dev', projectTypeKey: 'software' },
+        { key: 'SHOP', name: 'Shop web', projectTypeKey: 'software' },
+        { key: 'MOB', name: 'Mobile app', projectTypeKey: 'software' },
       ];
     case 'gather': {
       await wait(3600);
       const cover = (p.defaultCover as Person | undefined) ?? PRIYA;
-      const h = seedHandover(newId(), cover);
+      const h = newManu(newId(), cover);
       h.reason = (p.reason as Handover['reason']) ?? 'leave';
       h.start = String(p.start ?? h.start);
       h.end = p.end ? String(p.end) : h.reason === 'leaving' ? undefined : h.end;
@@ -301,12 +357,12 @@ export async function handle(name: string, p: Record<string, unknown>): Promise<
     case 'retryFailed': {
       await wait(1400);
       const h = must(p.id);
-      h.results = (h.results ?? []).map((r) => (r.ok || (confluenceOff && r.itemId === 'page') ? r : { itemId: r.itemId, action: r.action, ok: true }));
+      h.results = (h.results ?? []).map((r) => (r.ok || r.skipped ? r : { itemId: r.itemId, action: r.action, ok: true }));
       return clone(h);
     }
     case 'recap':
       await wait(1500);
-      return clone({ ...buildRecap(must(p.id)), cover: must(p.id).defaultCover ?? PRIYA });
+      return clone(noCover ? buildRecap(must(p.id)) : { ...buildRecap(must(p.id)), cover: must(p.id).defaultCover ?? PRIYA });
     case 'takeBackPlan':
       await wait(400);
       return clone(takeBackPlan(must(p.id)));
@@ -367,6 +423,19 @@ export async function handle(name: string, p: Record<string, unknown>): Promise<
         { handoverId: h.id, issueKey: k, type: 'commented', at: now, actor: PRIYA, excerpt: "Demo: (on behalf of Priya) Agreed: we'll go with the 3-retry limit." },
         { handoverId: h.id, issueKey: k, type: 'resolved', at: now, actor: MANU, from: 'In Progress', to: 'Done' },
       );
+      if (noCover) {
+        const done = [
+          { step: 'Decision comment', ok: true, key: k },
+          { step: 'Question to you', ok: true, key: k },
+          { step: 'Move to Done', ok: true, key: k },
+        ];
+        return {
+          steps: [...done, { step: 'Reassign back to you', ok: false, skipped: true, error: 'Skipped: nothing was assigned to a cover.' }],
+          ok: done.length,
+          failed: 0,
+          message: `Simulated ${done.length} changes. (Hand-back skipped: nothing was assigned to a cover.)`,
+        };
+      }
       const steps = [
         { step: 'Decision comment', ok: true, key: k },
         { step: 'Question to you', ok: true, key: k },

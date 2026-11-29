@@ -146,7 +146,7 @@ describe('renderHandoverPage', () => {
     const bare: Handover = { ...h, note: undefined, items: [item({ key: 'X-1', title: 'Small thing' })] };
     const out = renderHandoverPage(bare, { today: TODAY, siteUrl: SITE }).storageHtml;
     assertWellFormed(out);
-    expect(out).toContain('Manu is handing over 1 thing. No cover has been chosen yet.');
+    expect(out).toContain('Manu is handing over 1 thing. No cover was chosen: everything stays with Manu, and Baton only records it.');
     expect(out).toContain('Nothing is urgent this week.');
     expect(out).toContain('No cover chosen (1)');
     expect(out).not.toContain('A note from');
@@ -309,7 +309,7 @@ describe('comments', () => {
     expect(adfToText(watch).split('\n')[0]).toBe('Handed over by Baton. Manu is away Dec 23 to Jan 4, and Priya Sharma is watching it.');
     expect(watch.content).toHaveLength(2);
     const none = issueHandoverComment({ ...pay12, cover: undefined }, { ...h, reason: 'role_change' });
-    expect(adfToText(none).split('\n')[0]).toBe('Handed over by Baton. Manu moves to a new role on Dec 23. No cover was named for it.');
+    expect(adfToText(none).split('\n')[0]).toBe('Handed over by Baton. Manu moves to a new role on Dec 23. No cover was chosen: it stays with Manu, and Baton only records it.');
   });
 
   it('page comment is escaped storage HTML', () => {

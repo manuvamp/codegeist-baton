@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { pickDefaultProject } from '../../../../src/core/projects';
 import { api, readableError, type Project } from '../api';
-import { Button, Icon, Spinner } from '../ui';
+import { Button, Icon, Spinner, useElapsed } from '../ui';
 
 type Msg = { kind: 'success' | 'error' | 'info'; text: string };
 
@@ -22,7 +23,7 @@ function useDemo(onDone: () => void) {
   const [loaded, setLoaded] = useState<string>();
   useEffect(() => {
     api.listProjects()
-      .then((p) => { setProjects(p); if (p[0]) setKey(p[0].key); })
+      .then((p) => { setProjects(p); const pick = pickDefaultProject(p); if (pick) setKey(pick.key); })
       .catch((e) => setMsg({ kind: 'error', text: readableError(e) }));
   }, []);
   const run = async (what: 'load' | 'remove') => {
@@ -49,7 +50,15 @@ function useDemo(onDone: () => void) {
       setBusy(undefined);
     }
   };
-  return { projects, key, setKey, busy, msg, loaded, run };
+  const seconds = useElapsed(!!busy);
+  return { projects, key, setKey, busy, msg, loaded, run, seconds };
+}
+
+/** What the wait is, how long it usually takes, and how long it has been. */
+function Progress({ d }: { d: ReturnType<typeof useDemo> }) {
+  if (!d.busy) return null;
+  const text = d.busy === 'load' ? 'Creating 8 issues… this takes about 30 seconds' : 'Removing the demo items… this takes about 15 seconds';
+  return <div className="demo-progress" role="status"><Spinner /> <span>{text}{d.seconds >= 3 ? ` (${d.seconds} s so far)` : ''}</span></div>;
 }
 
 function Message({ msg }: { msg: Msg }) {
@@ -94,6 +103,7 @@ export function DemoPanel({ onClose, onDone }: { onClose: () => void; onDone: ()
         <Button kind="primary" onClick={() => d.run('load')} loading={d.busy === 'load'} disabled={!d.key || !!d.busy}>Load</Button>
         <Button onClick={() => d.run('remove')} loading={d.busy === 'remove'} disabled={!!d.busy}>Remove</Button>
       </div>
+      <Progress d={d} />
       {d.msg && <Message msg={d.msg} />}
     </section>
   );
@@ -112,6 +122,7 @@ export function DemoCallout({ onDone }: { onDone: () => void }) {
         </div>
         <Button kind="primary" onClick={() => d.run('load')} loading={d.busy === 'load'} disabled={!d.key || !!d.busy}>Load demo data</Button>
       </div>
+      <Progress d={d} />
       {d.loaded && (
         <div style={{ marginTop: 12 }}>
           <Message msg={{ kind: 'success', text: `Demo data loaded: ${d.loaded}. Now fill in the form below and press Gather my work.` }} />

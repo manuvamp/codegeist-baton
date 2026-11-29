@@ -21,9 +21,19 @@ export function fmtRange(start: ISODate, end: ISODate | undefined, today?: ISODa
   return end ? `${fmtDate(start, today)} to ${fmtDate(end, today)}` : `from ${fmtDate(start, today)}`;
 }
 
+/** First name of a person who exists. Callers say it differently when there is no cover; this never invents a name. */
 export function firstName(p?: Person | null): string {
-  return p?.displayName?.split(' ')[0] || 'someone';
+  const n = p?.displayName?.trim() ?? '';
+  const first = n.split(/\s+/)[0] ?? '';
+  if (/^(a|an|the)$/i.test(first) && /\(demo\)$/.test(n)) return n.charAt(0).toUpperCase() + n.slice(1);
+  return first || 'A teammate';
 }
+
+/** The sentence used wherever the handover has no cover. */
+export const NO_COVER = 'No cover chosen: this stays with you, Baton only records it.';
+
+/** "Rovo is not enabled on this site; <what> above is complete without it." */
+export const rovoOffNote = (what: string): string => `Rovo is not enabled on this site; the ${what} above is complete without it.`;
 
 export function initials(name: string): string {
   return name

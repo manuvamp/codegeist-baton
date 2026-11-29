@@ -111,7 +111,8 @@ const DEMO_ON_BEHALF = /^Demo: \(on behalf of ([^)]{1,100})\)/;
 export function demoActor(actor: Person | undefined, text: string | undefined): Person | undefined {
   const m = text ? DEMO_ON_BEHALF.exec(text.trim()) : null;
   if (!m || !actor) return actor;
-  return { ...actor, displayName: `${m[1].trim()} (demo)` };
+  const who = m[1].trim();
+  return { ...actor, displayName: `${who.charAt(0).toUpperCase()}${who.slice(1)} (demo)` };
 }
 
 /**

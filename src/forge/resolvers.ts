@@ -3,6 +3,7 @@
 import Resolver from '@forge/resolver';
 import type { Handover, ItemPatch, Person } from '../core/types';
 import { renderHandoverPage } from '../core/render';
+import { failedSteps } from '../core/results';
 import { isAuthError, todayUTC } from './http';
 import * as jira from './jira';
 import * as confluence from './confluence';
@@ -60,7 +61,7 @@ export function createHandlers(deps: Deps = defaultDeps()): Record<string, Handl
 
     async searchUsers(payload: { query?: string }, caller) {
       const q = String(payload?.query ?? '').trim();
-      if (q.length < 2) return [];
+      if (q.length === 1) return [];
       const people = await jira.searchUsers('user', q.slice(0, 100), 11);
       return people.filter((p: Person) => p.accountId !== caller.accountId).slice(0, 10);
     },
@@ -70,7 +71,7 @@ export function createHandlers(deps: Deps = defaultDeps()): Record<string, Handl
         return await confluence.listCreatableSpaces('user', 25);
       } catch (e) {
         if (isAuthError(e)) throw e;
-        throw new Error('Confluence is not reachable from Baton on this site. Connect Baton to Confluence to create the handover page.');
+        throw new Error('Confluence is not reachable from Baton on this site. Baton will skip the handover page.');
       }
     },
 
@@ -141,6 +142,7 @@ export function createHandlers(deps: Deps = defaultDeps()): Record<string, Handl
     async retryFailed(payload: { id: string }, caller) {
       const h = await loadOwned(deps, payload?.id, caller);
       if (h.status !== 'active') throw new Error('Only a passed handover can retry failed steps.');
+      if (!failedSteps(h.results).length) return h; // nothing to retry: steps skipped on purpose are not retried
       return runPass(deps, h, await siteUrlFor(caller));
     },
 

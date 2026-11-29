@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Handover } from '../../../src/core/types';
-import { api, getPlacement, IS_MOCK, MOCK_PARAMS, readableError, type AppContext, type Placement, type Project } from './api';
-import { Banner, BatonMark, Button, Icon, Spinner, useOutside } from './ui';
+import { api, getPlacement, IS_MOCK, MOCK_PARAMS, readableError, type AppContext, type Placement } from './api';
+import { Banner, BatonMark, Button, Spinner } from './ui';
 import { CoveringTab } from './views/Covering';
+import { DemoPanel } from './views/DemoData';
 import { HandOverTab } from './views/HandOver';
 import { IssuePanel } from './views/IssuePanel';
 import { WelcomeBackTab } from './views/WelcomeBack';
@@ -67,13 +68,11 @@ function GlobalPage() {
         <div>
           <h1>Baton</h1>
         </div>
-        <p className="tagline" style={{ marginLeft: 8 }}>Hand over your work, not just your tickets.</p>
+        <p className="tagline">Hand over your work, not just your tickets.</p>
         <span className="spacer" />
-        <div style={{ position: 'relative' }}>
-          <Button kind="subtle" size="sm" onClick={() => setDemoOpen(!demoOpen)} aria-expanded={demoOpen}>Demo data</Button>
-          {demoOpen && <DemoData onClose={() => setDemoOpen(false)} onDone={load} />}
-        </div>
+        <Button kind="default" size="sm" onClick={() => setDemoOpen((o) => !o)} aria-expanded={demoOpen} aria-controls="demo-panel">Demo data</Button>
       </header>
+      {demoOpen && <div id="demo-panel"><DemoPanel onClose={() => setDemoOpen(false)} onDone={load} /></div>}
 
       <div className="tabs" role="tablist" aria-label="Baton" onKeyDown={onTabKey}>
         {TABS.map((t) => (
@@ -98,64 +97,11 @@ function GlobalPage() {
       <main id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`}>
         {error && <Banner action={<Button onClick={load}>Try again</Button>}>{error}</Banner>}
         {!ctx && !error && <div className="center"><Spinner size="lg" /> Loading Baton…</div>}
-        {ctx && tab === 'handover' && <HandOverTab ctx={ctx} onChanged={onHandover} />}
+        {ctx && tab === 'handover' && <HandOverTab ctx={ctx} onChanged={onHandover} onDemoDone={load} />}
         {ctx && tab === 'covering' && <CoveringTab ctx={ctx} onDemo={() => setDemoOpen(true)} />}
         {ctx && tab === 'welcome' && <WelcomeBackTab ctx={ctx} onReturned={onHandover} />}
       </main>
       {IS_MOCK && <div className="muted small" style={{ marginTop: 48, textAlign: 'center' }}>Mock data · not connected to Jira</div>}
-    </div>
-  );
-}
-
-function DemoData({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
-  const [projects, setProjects] = useState<Project[]>();
-  const [key, setKey] = useState('');
-  const [busy, setBusy] = useState<'load' | 'remove'>();
-  const [msg, setMsg] = useState<{ kind: 'success' | 'error'; text: string }>();
-  const ref = useRef<HTMLDivElement>(null);
-  useOutside(ref, onClose);
-  useEffect(() => {
-    api.listProjects()
-      .then((p) => { setProjects(p); if (p[0]) setKey(p[0].key); })
-      .catch((e) => setMsg({ kind: 'error', text: readableError(e) }));
-  }, []);
-  const run = async (what: 'load' | 'remove') => {
-    setBusy(what);
-    setMsg(undefined);
-    try {
-      if (what === 'load') {
-        const r = await api.loadDemoData(key);
-        setMsg({ kind: 'success', text: `Created ${r.created.length} demo items in ${key}. Gather your work to see them.` });
-      } else {
-        const r = await api.removeDemoData();
-        setMsg({ kind: 'success', text: `Removed ${r.removed} demo items.` });
-      }
-      onDone();
-    } catch (e) {
-      setMsg({ kind: 'error', text: readableError(e) });
-    } finally {
-      setBusy(undefined);
-    }
-  };
-  return (
-    <div className="demo-pop" ref={ref} role="dialog" aria-label="Demo data" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-      <div>
-        <div style={{ fontWeight: 600 }}>Demo data</div>
-        <div className="muted small">Creates 8 issues labelled baton-demo and one page, assigned to you. Demo comments start with “Demo:”, so nothing pretends to be a real colleague.</div>
-      </div>
-      <div className="field">
-        <label htmlFor="demo-project">Project</label>
-        {projects ? (
-          <select id="demo-project" className="select" value={key} onChange={(e) => setKey(e.target.value)}>
-            {projects.map((p) => <option key={p.key} value={p.key}>{p.name} ({p.key})</option>)}
-          </select>
-        ) : !msg ? <div className="muted small"><Spinner /> Loading projects…</div> : null}
-      </div>
-      {msg && <div className={`banner ${msg.kind}`} style={{ margin: 0 }} role="status"><span className="banner-icon">{msg.kind === 'success' ? <Icon.check /> : <Icon.warn />}</span><div className="banner-body small">{msg.text}</div></div>}
-      <div style={{ display: 'flex', gap: 8 }}>
-        <Button kind="primary" onClick={() => run('load')} loading={busy === 'load'} disabled={!key || !!busy}>Load</Button>
-        <Button onClick={() => run('remove')} loading={busy === 'remove'} disabled={!!busy}>Remove</Button>
-      </div>
     </div>
   );
 }

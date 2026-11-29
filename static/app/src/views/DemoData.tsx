@@ -1,0 +1,123 @@
+import { useEffect, useRef, useState } from 'react';
+import { api, readableError, type Project } from '../api';
+import { Button, Icon, Spinner } from '../ui';
+
+type Msg = { kind: 'success' | 'error' | 'info'; text: string };
+
+const ISSUE_KEY = /^[A-Z][A-Z0-9_]*-\d+$/;
+
+/** "SHOP-201..SHOP-208" from the keys the resolver returned (the page entry is not an issue key). */
+export function keyRange(created: string[]): string {
+  const keys = created.filter((k) => ISSUE_KEY.test(k));
+  if (!keys.length) return '';
+  return keys.length === 1 ? keys[0]! : `${keys[0]}..${keys[keys.length - 1]}`;
+}
+
+/** Project list + Load/Remove, shared by the header panel and the Hand over callout. */
+function useDemo(onDone: () => void) {
+  const [projects, setProjects] = useState<Project[]>();
+  const [key, setKey] = useState('');
+  const [busy, setBusy] = useState<'load' | 'remove'>();
+  const [msg, setMsg] = useState<Msg>();
+  const [loaded, setLoaded] = useState<string>();
+  useEffect(() => {
+    api.listProjects()
+      .then((p) => { setProjects(p); if (p[0]) setKey(p[0].key); })
+      .catch((e) => setMsg({ kind: 'error', text: readableError(e) }));
+  }, []);
+  const run = async (what: 'load' | 'remove') => {
+    setBusy(what);
+    setMsg(undefined);
+    try {
+      if (what === 'load') {
+        const r = await api.loadDemoData(key);
+        const range = keyRange(r.created);
+        setLoaded(range || `${r.created.length} items`);
+        setMsg({ kind: 'success', text: `Created ${r.created.length} demo items in ${key}. Gather your work to see them.` });
+      } else {
+        const r = await api.removeDemoData();
+        setLoaded(undefined);
+        setMsg({ kind: 'success', text: `Removed ${r.removed} demo items.` });
+      }
+      onDone();
+    } catch (e) {
+      const text = readableError(e);
+      if (what === 'load' && /already loaded/i.test(text)) {
+        setMsg({ kind: 'info', text: 'Demo data is already loaded on this site. Fill in the form below and press Gather my work. To start again, remove it from the Demo data control at the top right.' });
+      } else setMsg({ kind: 'error', text });
+    } finally {
+      setBusy(undefined);
+    }
+  };
+  return { projects, key, setKey, busy, msg, loaded, run };
+}
+
+function Message({ msg }: { msg: Msg }) {
+  const icon = msg.kind === 'success' ? <Icon.check /> : msg.kind === 'info' ? <Icon.info /> : <Icon.warn />;
+  return (
+    <div className={`banner ${msg.kind}`} style={{ margin: 0 }} role={msg.kind === 'error' ? 'alert' : 'status'}>
+      <span className="banner-icon">{icon}</span>
+      <div className="banner-body small">{msg.text}</div>
+    </div>
+  );
+}
+
+function ProjectSelect({ id, d }: { id: string; d: ReturnType<typeof useDemo> }) {
+  return d.projects ? (
+    d.projects.length ? (
+      <select id={id} className="select" value={d.key} onChange={(e) => d.setKey(e.target.value)} disabled={!!d.busy}>
+        {d.projects.map((p) => <option key={p.key} value={p.key}>{p.name} ({p.key})</option>)}
+      </select>
+    ) : <div className="muted small">No project where you can create issues.</div>
+  ) : !d.msg ? <div className="muted small"><Spinner /> Loading projects…</div> : null;
+}
+
+/** Header control: an in-flow panel under the masthead (no popover, no outside-click handler). */
+export function DemoPanel({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+  const d = useDemo(onDone);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { ref.current?.scrollIntoView?.({ block: 'nearest' }); }, []);
+  return (
+    <section className="demo-panel" ref={ref} aria-label="Demo data" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+      <div className="demo-panel-head">
+        <div>
+          <div style={{ fontWeight: 600 }}>Demo data</div>
+          <div className="muted small">Creates 8 issues labelled baton-demo and one page, assigned to you. Demo comments start with “Demo:”, so nothing pretends to be a real colleague.</div>
+        </div>
+        <Button kind="subtle" size="sm" onClick={onClose} aria-label="Close demo data"><Icon.x /></Button>
+      </div>
+      <div className="demo-panel-row">
+        <div className="field">
+          <label htmlFor="demo-project">Project</label>
+          <ProjectSelect id="demo-project" d={d} />
+        </div>
+        <Button kind="primary" onClick={() => d.run('load')} loading={d.busy === 'load'} disabled={!d.key || !!d.busy}>Load</Button>
+        <Button onClick={() => d.run('remove')} loading={d.busy === 'remove'} disabled={!!d.busy}>Remove</Button>
+      </div>
+      {d.msg && <Message msg={d.msg} />}
+    </section>
+  );
+}
+
+/** Hand over tab callout for a user with no draft and no active handover. */
+export function DemoCallout({ onDone }: { onDone: () => void }) {
+  const d = useDemo(onDone);
+  return (
+    <section className="demo-callout" aria-label="Demo data">
+      <p style={{ margin: '0 0 12px' }}><b>Trying Baton on a test site?</b> Load demo data first: 8 sample issues assigned to you, so there is something to hand over.</p>
+      <div className="demo-panel-row">
+        <div className="field">
+          <label htmlFor="callout-project">Project</label>
+          <ProjectSelect id="callout-project" d={d} />
+        </div>
+        <Button kind="primary" onClick={() => d.run('load')} loading={d.busy === 'load'} disabled={!d.key || !!d.busy}>Load demo data</Button>
+      </div>
+      {d.loaded && (
+        <div style={{ marginTop: 12 }}>
+          <Message msg={{ kind: 'success', text: `Demo data loaded: ${d.loaded}. Now fill in the form below and press Gather my work.` }} />
+        </div>
+      )}
+      {d.msg && d.msg.kind !== 'success' && <div style={{ marginTop: 12 }}><Message msg={d.msg} /></div>}
+    </section>
+  );
+}

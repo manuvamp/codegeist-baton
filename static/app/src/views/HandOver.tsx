@@ -4,23 +4,24 @@ import { api, openRovo, readableError, rovoEnabled, type AppContext, type Space 
 import { addDays, firstName, fmtRange, joinNames, numWord, plural, REASON_LABEL } from '../format';
 import { storageToSafeHtml } from '../storage';
 import { Banner, BatonMark, Button, Icon, Modal, Segmented, Spinner, Toast, UserSearch } from '../ui';
+import { DemoCallout } from './DemoData';
 import { ItemCard } from './ItemCard';
 import { SuccessView } from './Success';
 
-export function HandOverTab({ ctx, onChanged }: { ctx: AppContext; onChanged: (h: Handover | undefined) => void }) {
+export function HandOverTab({ ctx, onChanged, onDemoDone }: { ctx: AppContext; onChanged: (h: Handover | undefined) => void; onDemoDone?: () => void }) {
   const [h, setH] = useState<Handover | undefined>(ctx.active ?? ctx.draft);
   useEffect(() => setH(ctx.active ?? ctx.draft), [ctx.active, ctx.draft]);
   const update = (x: Handover | undefined) => { setH(x); onChanged(x); };
 
   if (h?.status === 'active') return <SuccessView h={h} today={ctx.today} onChange={update} />;
   if (h?.status === 'draft') return <Results h={h} ctx={ctx} onChange={update} />;
-  return <HandoverForm ctx={ctx} onGathered={update} />;
+  return <HandoverForm ctx={ctx} onGathered={update} onDemoDone={onDemoDone} />;
 }
 
 // ---------------------------------------------------------------- form + gathering
 const STEPS = ['Your open issues', 'Questions waiting on you', 'Due dates while you are away', 'Approvals waiting for you', 'Confluence pages you own', 'Ranking risk and picking covers'];
 
-function HandoverForm({ ctx, onGathered }: { ctx: AppContext; onGathered: (h: Handover) => void }) {
+function HandoverForm({ ctx, onGathered, onDemoDone }: { ctx: AppContext; onGathered: (h: Handover) => void; onDemoDone?: () => void }) {
   const [reason, setReason] = useState<Reason>('leave');
   const [start, setStart] = useState(addDays(ctx.today, 2));
   const [end, setEnd] = useState(addDays(ctx.today, 17));
@@ -78,6 +79,7 @@ function HandoverForm({ ctx, onGathered }: { ctx: AppContext; onGathered: (h: Ha
     <>
       <h2 className="title">Hand over your work</h2>
       <p className="lede">Baton finds what you are on, what is waiting on you and what falls due while you are away, then writes a short state of play for each so your cover can pick it up cold.</p>
+      <DemoCallout onDone={() => onDemoDone?.()} />
       {error && <Banner onDismiss={() => setError(undefined)}>{error}</Banner>}
       <form className="card form" onSubmit={go}>
         <div className="field">

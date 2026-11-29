@@ -2,9 +2,9 @@
 
 Baton hands over a person's Jira and Confluence work before leave, keeps a ledger while they are away, and catches them up when they are back. These steps take you from the install link to a finished handover and recap on an empty site. On our demo site the app's own waiting time adds up to about 70 seconds (demo data load 14-21 s, gather 2.4 s, Rovo about 40 s, pass 6.1 s, simulate about 4 s, recap 1.4 s); your reading and clicking come on top. [VERIFY-TIMED-RUN: a fresh person following these steps, install to recap, has not been timed yet.]
 
-**Requires:** an Atlassian Cloud site with Jira, and Confluence for the handover page. Rovo enabled for the agent steps. You need to be a site admin to install, and a normal user with permission to create issues and pages for everything else. Without Rovo, Baton uses its template state of play (see step 3, item 7). [VERIFY-NO-ROVO: the no-Rovo path is not yet verified on a live site; a clean free test site is being created to check it.]
+**Requires:** an Atlassian Cloud site with Jira. Confluence is optional: it is only needed for the handover page, and without it Baton skips that one step. Rovo enabled for the agent steps. You need to be a site admin to install, and a normal user with permission to create issues and pages for everything else. Without Rovo, Baton uses its template state of play (see step 3, item 7). [VERIFY-NO-ROVO: the no-Rovo path is not yet verified on a live site; a clean free test site is being created to check it.]
 
-Install link (one install covers Jira and Confluence):
+Install link (one install covers Jira, and Confluence if your site has it):
 
 ```
 https://developer.atlassian.com/console/install/d6057963-94ba-4612-87e2-4b8c3ff3a1c5?signature=AYABeAYud98uFix7Mo08f23uGuwAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBa0zIKcpcwUGpWN4VN1fXsgAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDCmrmRBvDOBxqJAJTAIBEIA71qho98bt9oRrKDtG%2FAzDzK2pL0K%2F51tu3D3UCey6bPA9kp1WS%2BsX9SmuvkIGv9leccsv9MkI3Jyvac0AB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgFWV2eLh5SUQLUhcovxtlrcAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMKzt9P1%2BWcspuzUauAgEQgDvRKLaxf9a3z%2F%2BqJ%2BS2YTRCNTuOTdk6zMDu%2B3v%2BTZH6lwXFxpUu5xVcZ7mAYfRzC066eSbLMvWt4T4ELQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAdYivem%2BczY7B%2BHQnhHFKdsAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAw60VKU%2FDsz7YQHlzcCARCAO4nv7l7Lk5jgyX4mNdxaNOk9qRon5MxVCAuwk%2F0pSD8zwWDeyZh%2BvRlWqB%2B9WF%2BqnEyrBYc7G1wFhy6BAgAAAAAMAAAQAAAAAAAAAAAAAAAAAGSM2WoWQ5UbuuKBemv5C5%2F%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADKNAQsdb1E5FB1TFnEwfKtC7W7TLY5g3SJ5%2BWgsQ%2FsM8KfTtGT53tbljOMZspbqslEYV81qsagOeU2h%2BqSYoSJxRsY%3D&product=jira&product=confluence
@@ -12,18 +12,18 @@ https://developer.atlassian.com/console/install/d6057963-94ba-4612-87e2-4b8c3ff3
 
 ## 1. Install (site admin, about 1 minute)
 
-1. Open the install link and choose your Atlassian Cloud site. The link covers both products (`product=jira&product=confluence`), so Jira and Confluence are installed together and you do not need a second pass for Confluence.
-2. Accept the permissions screen and click install.
+1. Open the install link. It opens a listing page for Baton first (it may say "This app is currently installed on at least one site": that is shown for any app that is installed somewhere, and does not mean your site has it). Click **Get app**, then pick your site in the "Choose a site" list.
+2. The dialog lists the products Baton installs on. On a site with Jira and Confluence both are ticked. On a site without Confluence only Jira is listed and the Confluence box stays unticked. That is expected: Baton works on Jira alone and, at the end, skips only the Confluence page.
+3. Accept the permissions and click **Install**. When the dialog shows "Installation successful" it does not close by itself and Install turns grey. Click **Cancel** (the only button left) to close it.
 
-[VERIFY-CLEAN-SITE: installing from this link on a site other than our demo site has not been tested yet; a second, clean site is being set up.]
+[VERIFY-CLEAN-SITE: a fresh tester installed from this link on a clean Jira-only site; a clean site that also has Confluence has not been tested.]
 
 ## 2. Open Baton and load demo data (about 30 seconds)
 
-1. In Jira, open **Apps > Baton**. (If Apps is not in the top bar, open the Apps menu in the sidebar and look for Baton.) [VERIFY-FRESH-SITE: the exact navigation to the Baton page on a fresh site is not recorded in our live log.]
-2. If a consent screen asks you to **Allow access**, click it. This only gives Baton the permissions it listed at install, as you.
-3. Click **Demo data** (top right of the Baton page).
-4. Pick any Jira project where you can create issues from the **Project** list.
-5. Click **Load**. It takes 14 to 21 seconds. Baton then shows a success message. It has created 8 issues labelled `baton-demo`, assigned to you, and one Confluence page "Demo: Checkout retry design". Demo comments start with "Demo:" and say which colleague they are on behalf of. Nothing pretends to be a real person. If your site has no other users, the issues are simply assigned to you.
+1. In Jira, open the **Apps** section in the left sidebar. If it is collapsed, click **Apps** to expand it (it can need a second click), then under **Your apps** click **Baton**. On some sites there is also an **Apps** menu in the top bar: open it and click **Baton** there instead.
+2. A consent screen that asks you to **Allow access** may or may not appear (it did not on a fresh Jira-only site). If it does, click it. It only gives Baton the permissions it listed at install, as you.
+3. You land on the **Hand over** tab. If you have no handover yet, a yellow box at the top says **"Trying Baton on a test site? Load demo data first"**. In that box, pick any Jira project where you can create issues from the **Project** list and click **Load demo data**. (The **Demo data** button at the top right of the page opens the same controls, plus **Remove**.)
+4. It takes 14 to 21 seconds. Then the box says "Demo data loaded: KEY-1..KEY-8. Now fill in the form below and press Gather my work." Baton has created 8 issues labelled `baton-demo`, assigned to you, and, if your site has Confluence, one page "Demo: Checkout retry design". Demo comments start with "Demo:" and say which colleague they are on behalf of. Nothing pretends to be a real person. If your site has no other users, the issues are simply assigned to you.
 
 ## 3. Act 1: hand over (about 1 minute of clicking)
 
@@ -72,7 +72,7 @@ A skill file for third-party agents is in `docs/mcp-skill.md`.
 
 ## 7. Clean up
 
-Click **Demo data**, then **Remove**. Baton deletes the demo issues and the demo page and reports anything it could not delete. Only the person who loaded the demo data can remove it. It took about 15 seconds on our demo site.
+Click **Demo data** at the top right of the Baton page, then **Remove**. Baton deletes the demo issues and the demo page and reports anything it could not delete. Only the person who loaded the demo data can remove it. It took about 15 seconds on our demo site.
 
 ## Troubleshooting
 
@@ -84,4 +84,5 @@ Click **Demo data**, then **Remove**. Baton deletes the demo issues and the demo
 - **Rovo shows a "Please review" card and nothing changes in Baton.** Click **Confirm selected** on the card. The save only happens after that click.
 - **Gather lists nothing.** Load Demo data first, or hand over from an account that has issues assigned to it.
 - **Pass the baton reports a failed item.** Baton shows which item failed and why, with **Retry failed**. The rest went through.
+- **Nothing happens when you click Demo data.** The yellow box at the top of the Hand over tab does the same thing; use it. If neither responds, reload the page and tell us which browser you use.
 - **No Demo data button, or Load fails.** Check you can create issues in the project you picked. Pick another project.

@@ -62,3 +62,41 @@ None from the endpoint. No "User consent required" and no "Baton needs your perm
 ## What judges should expect to see
 
 After the consent step, a client lists six tools and each call returns plain text. The Baton data in this check was demo data: the `whats-waiting-on-me` answer listed four demo issues, and `get-issue-brief` on MP-26 had no handover behind it.
+
+## Production install (2026-11-29)
+
+Baton is now the production install on the demo site (the app name has no "(DEV)"). Tools were enabled in the Atlassian admin, then the check script ran against the same endpoint (app id `d6057963-94ba-4612-87e2-4b8c3ff3a1c5`).
+
+### Admin path (as seen 2026-11-29)
+
+admin.atlassian.com > Organization one-atlas-zoyq > Apps (sidebar) > Sites > one-atlas-zoyq > Connected apps (sidebar) > Installed apps tab > Baton row > View app details > Tools section > "Expose tools to MCP-compatible apps" > Enable tools > dialog "Enable tools" > Enable.
+
+Direct URL: https://admin.atlassian.com/s/d3c0be95-f5d0-41e3-a2f8-2c37bcda3a24/user-connected-apps/J0Ap1vVK9FGLE3pTHoEDjIl98v4q3G81/details?product=jira
+
+Before the change the Tools row read "Expose tools to MCP-compatible apps: Disabled" (button "Enable tools"). After it reads "Enabled" (button "Disable tools"). The details page shows Baton, vendor Manu Parasuraman, version 2.0.0, connected to Jira and Confluence.
+
+### Consent
+
+The consent screen was "mcp-check is requesting access to Baton", with site one-atlas-zoyq (one-atlas-zoyq.atlassian.net) already selected. Permissions shown: "Read, Write and Search". Accepted in Manu's Brave. The callback reached `localhost:8765` and the token exchange succeeded.
+
+### Tool names (production)
+
+`get-handover-draft`, `get-handover`, `whats-waiting-on-me`, `changes-since`, `get-issue-brief`, `get-recap`. No suffix: the production install lists the bare names. The development install listed `<name>_development`.
+
+### Call results
+
+Run 1, no issue key:
+
+- `get-handover` `{}`, isError false: "You have no handover and are not covering anyone. Open Baton in Jira to start one."
+- `whats-waiting-on-me` `{}`, isError false: "Nothing is waiting on you right now."
+- `get-issue-brief`: skipped, no issue key set.
+
+Run 2, `ISSUE_KEY=MP-26` (stored tokens reused):
+
+- `get-issue-brief` `{"issueKey":"MP-26"}`, isError false: "Baton has no handover for MP-26, and you cannot see that issue."
+
+Not called: `get-handover-draft`, `changes-since`, `get-recap`.
+
+### Errors
+
+None from the endpoint. No "User consent required" and no permission message appeared. The production site has no demo data, so `whats-waiting-on-me` returns nothing, unlike the four demo issues in the development run above.

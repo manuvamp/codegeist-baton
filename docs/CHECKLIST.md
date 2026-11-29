@@ -10,9 +10,10 @@ Status key: [x] done, [~] in progress, [ ] open, [M] only Manu can do.
 
 ## App
 - [x] Registered (Developer Space manu-dev), deployed to development, installed on one-atlas-zoyq (Jira + Confluence)
-- [~] Three acts work end to end on seeded data (live test, docs/live-test-log.md)
-- [ ] Deploy to production environment, install production on the demo site
-- [ ] Distribution: Developer console > Baton > Distribution > Start sharing; install link (unlicensed app)
+- [x] Three acts work end to end on seeded data (live test, docs/live-test-log.md)
+- [ ] Live retest after security fixes (production)
+- [x] Deploy to production environment, install production on the demo site (2026-11-29)
+- [x] Distribution: Sharing with anyone; install link in docs/research/distribution.md (covers Jira + Confluence)
 - [ ] Install link tested on a second clean site (needs a second Atlassian site; see note)
 - [ ] One-click Load demo data works on an empty site
 - [ ] Template fallback verified with Rovo off (`rovo.isEnabled()` false path)
@@ -26,7 +27,8 @@ Status key: [x] done, [~] in progress, [ ] open, [M] only Manu can do.
 
 ## Quality
 - [x] Unit tests for gathering, risk, covers, ledger, recap, render, storage (243+)
-- [ ] sol-loop code review, findings fixed
+- [~] sol-loop code review (Codex quota exhausted 2026-11-29; Claude security review done, 10 findings fixed)
+- [ ] PRIVACY.md URL resolves publicly (repo private now; make public before submission)
 - [ ] Judge instructions followed literally by a fresh helper with only the instructions
 - [ ] Install-to-finished-handover under 3 minutes, timed
 

@@ -39,18 +39,26 @@ One Forge app, Jira-first.
 4. "Write it with Rovo": the UI saves the draft handover, then `rovo.open({type:'forge', agentKey:'baton-agent', agentName:'Baton', prompt})` with the prompt `Write the state of play for my handover <id>.` The agent calls `get-handover-draft`, writes three lines per item, ranks risk in words, then calls `save-state-of-play` with JSON. The UI polls `getHandover` every 3 s while waiting and marks items whose `stateOfPlay.source` became `rovo`. If `rovo.isEnabled()` is false, the button is replaced by a note: templates are used.
 5. The user edits per item: three lines, cover person, mode (`assign` | `watch` | `none`; pages: `comment` | `none`), include toggle. Approvals cannot be handed over by API: they show under "Decide before you go" with a link.
 6. "Pass the baton" opens a confirm dialog that lists exactly what will happen (counts per action), then resolver `pass` runs as the user:
-   - Creates the Confluence handover page (storage format) in the chosen space (default: first space the user can create pages in; the user can pick).
+   - Creates the Confluence handover page (storage format) in the chosen space (default: first space the user can create pages in; the user can pick). Without Confluence, or with no space the user can create pages in, the pass still runs: the confirm dialog says "Skipped: Confluence is not available" and the page step is recorded as `{ itemId: 'page', action: 'page', ok: false, error: 'Skipped: Confluence is not available, …' }`.
    - For each included issue: adds a comment (ADF) with the three lines, the cover name (plain text, no mention, to avoid one notification per issue), and the page link; assigns to cover (mode `assign`) and adds the owner as watcher, or adds the cover as watcher (mode `watch`); sets issue property `baton.handover`.
    - For included pages with mode `comment`: adds a footer comment naming the cover and the dates.
    - The page @mentions the cover once at the top: "<Cover>, you are covering N things for <Owner> until <date>. K need you this week." That mention is the one briefing notification. (Jira's own assignment notifications still fire; say so, do not hide it.)
-   - Records `PassResult` per item (ok or error text). Partial failure is shown honestly with a retry for failed items.
+   - Records `PassResult` per item (ok or error text) and stores the results after each item, so an interrupted pass keeps its progress and a retry skips completed steps. Partial failure is shown honestly with a retry for failed items. While a pass runs the handover carries `passStartedAt`; a second pass (double click, retry) within 60 s of it is refused. It is cleared when the pass ends.
    - Handover status becomes `active`; index keys are written (`issue:<key>`, `cover:<accountId>`).
 
 ## Act 2: While you are out
-- Trigger handler: look up `issue:<key>`; if not part of an active handover, return. Else append a `LedgerEntry` (status change, comment with excerpt and whether it mentions the owner, assignee change, due date change, priority change, resolution). Pure mapping lives in `src/core/ledger.ts` (`eventToEntries`).
+- Trigger handler: look up `issue:<key>`; if not part of an active handover, return. Else append a `LedgerEntry` (status change, comment with excerpt and whether it mentions the owner, assignee change, due date change, priority change, resolution). Pure mapping lives in `src/core/ledger.ts` (`eventToEntries`). A restricted comment (`visibility` set, or a JSM internal note with `jsdPublic: false`) gives a `commented` entry with no excerpt and no mention check; the same holds in `historyToEntries` and for `recentComments`/`lastQuestion` at gather time, because covers read these.
 - Covering tab (for the cover person): one block per handover they cover: "You are covering 6 things for Manu until Jan 4. Two need you this week." Each item: the state of play, then "Since the handover" ledger lines, plus "Ask Baton" which opens Rovo with `What do I need to know about <KEY>?`.
 - Issue panel: on a handed-over issue, shows who handed it to whom and when, the three lines, and the ledger for this issue. Button "Ask Baton about this issue".
 - Agent action `get-issue-brief` returns the state of play, ledger, and the last 5 comments for one issue.
+
+## Who sees what (`scopeFor(h, accountId)` in `src/forge/service.ts`)
+- The owner sees the whole handover, in every status.
+- Nobody else sees a `draft`.
+- The default cover sees every included item.
+- An item cover sees only the included items whose `cover` is them; someone who covers no item sees nothing.
+- Used by `getHandover`, `getContext` (covering), `getLedger` (entries only for the visible items), `changes-since`, and `issueBrief`: there the owner, the default cover and that item's cover skip the Jira check; anyone else (other covers included) gets the brief only if the issue read as them succeeds.
+- The caller comes only from the invocation context (`context.accountId`, else `context.principal.accountId`), never from a payload; the source name (not the id) is logged.
 
 ## Act 3: When you are back
 - Welcome back tab appears when the user has an active handover (always reachable via "I'm back early"; judges must not wait for dates).
@@ -109,12 +117,12 @@ Action handlers identify the caller from the invocation context (`context.princi
 | Name | Payload | Returns |
 |---|---|---|
 | `takeBackPlan` | `{ id }` (owner) | `TakeBackPlan` from fresh issue data |
-| `getLedger` | `{ id }` (owner, or a cover: only their items) | `LedgerEntry[]` (de-duplicated) |
+| `getLedger` | `{ id }` (owner; a cover sees only the items `scopeFor` gives them) | `LedgerEntry[]` (de-duplicated) |
 | `getContext` | none | `{ me: Person, siteUrl, rovoAgentKey, today, draft?: Handover, active?: Handover, covering: Handover[], returned?: Handover }` |
 | `searchUsers` | `{ query }` | `Person[]` (max 10, atlassian accounts only) |
 | `listSpaces` | none | `{ id, key, name }[]` spaces the user can create pages in (max 25) |
 | `gather` | `{ reason, start, end?, defaultCover?: Person, note? }` | `Handover` (status `draft`, saved) |
-| `getHandover` | `{ id }` | `Handover` |
+| `getHandover` | `{ id }` | `Handover`, scoped to the caller (see "Who sees what") |
 | `updateItems` | `{ id, items: ItemPatch[] }` | `Handover` |
 | `updateHandover` | `{ id, patch: { defaultCover?, start?, end?, note?, spaceId? } }` | `Handover` |
 | `previewPage` | `{ id }` | `{ title, storageHtml }` |
@@ -124,7 +132,7 @@ Action handlers identify the caller from the invocation context (`context.princi
 | `takeBack` | `{ id, itemIds?: string[] }` | `{ handover: Handover, results: PassResult[] }` |
 | `issueBrief` | `{ issueKey }` | `IssueBrief \| null` |
 | `loadDemoData` | `{ projectKey, spaceId? }` | `{ created: string[], colleagues: string[], steps: DemoStep[] }` |
-| `removeDemoData` | none | `{ removed: number, remaining: string[], steps: DemoStep[], message?: string }` (never throws for a partial failure; `remaining` lists what is left) |
+| `removeDemoData` | none (only the person who loaded it) | `{ removed: number, remaining: string[], steps: DemoStep[], message?: string }` (never throws for a partial failure; `remaining` lists what is left) |
 | `simulateWhileAway` | `{ id }` (an active handover of the caller; demo issues only) | `{ steps: DemoStep[], ok: number, failed: number, message: string }` |
 | `listProjects` | none | `{ key, name }[]` projects where the user can create issues |
 | `discardDraft` | `{ id }` | `{ ok: true }` |
@@ -132,8 +140,8 @@ Errors: resolvers throw `Error` with a user-readable message; the UI shows it in
 
 ## Demo data (one click, honest)
 The real demo site has about 10 seeded people and the owner has no issues and no pages, so demo data brings its own colleagues. `loadDemoData` picks 2-3 active `atlassian` accounts other than the caller from `GET /rest/api/3/user/assignable/search?project=<KEY>` (no apps, no inactive accounts) and, in the project the user picks, creates 8 issues labelled `baton-demo` as the user. Each is first assigned to a colleague, then reassigned to the user, so the changelog shows a real previous assignee (which drives cover suggestions). Priority varies; due dates are relative to today: overdue, due before a leave starting in 3 days, due during a 12-day leave, none. One `blocks` link joins two demo issues. Question comments are posted by the app (`asApp`), start with "Demo: (on behalf of <colleague>)" and carry a real ADF mention of the user, so `isWaitingOnOwner` fires. A Confluence page "Demo: Checkout retry design", created by the user in a space they can create in (the one they pick, else the first), gets one open footer comment from the app, also marked "Demo:". Nothing pretends to be a real colleague. If there are no colleagues, issues are simply assigned to the user. Every step is attempted on its own and reported in `steps` (`{ step, ok, key?, error? }`), so a half-loaded demo is visible.
-`removeDemoData` deletes the issues by stored keys plus any issue labelled `baton-demo` that the user reported, and the page, and keeps in `settings:demo` whatever it could not delete.
-`simulateWhileAway` (owner only, active handover only, demo issues only) lets a judge see acts 2 and 3 without waiting: the app posts a decision comment ("Agreed: we'll go with the 3-retry limit.") and a question that mentions the owner, plus a progress note, as "Demo:" comments; one demo issue moves to Done and one is reassigned from the cover back to the owner, both as the owner. The recap reads Jira directly, so it shows these at once. Verified live 2026-11-28: `ignoreSelf` drops every change the app makes, `asApp` and `asUser` alike, so the trigger never sees them; `simulateWhileAway` therefore appends a ledger entry for each change it makes itself, and `getLedger`/`issueBrief` de-duplicate against any event copy. Changes people make in Jira reach the trigger in about 2 seconds.
+`loadDemoData` stores `createdBy` (the caller's accountId) in `settings:demo`, checks `spaceId` like every other space id (`^\d{1,20}$`), and refuses to load over a set someone else loaded. `removeDemoData` is for the person who loaded the set only ("Only the person who loaded the demo data can remove it"). It deletes only the stored keys that still carry the `baton-demo` label (no label search), and the page; the app-account delete fallback runs only for such issues whose reporter is the caller. A set stored before `createdBy` existed: only issues the caller reported are deleted. Whatever could not be deleted stays in `settings:demo`.
+`simulateWhileAway` (owner only, active handover only, demo issues only, and only issues the caller's fresh Jira read returns) lets a judge see acts 2 and 3 without waiting: the app posts a decision comment ("Agreed: we'll go with the 3-retry limit.") and a question that mentions the owner, plus a progress note, as "Demo:" comments; one demo issue moves to Done and one is reassigned from the cover back to the owner, both as the owner. The recap reads Jira directly, so it shows these at once. Verified live 2026-11-28: `ignoreSelf` drops every change the app makes, `asApp` and `asUser` alike, so the trigger never sees them; `simulateWhileAway` therefore appends a ledger entry for each change it makes itself, and `getLedger`/`issueBrief` de-duplicate against any event copy. Changes people make in Jira reach the trigger in about 2 seconds.
 
 ## Storage keys (KVS)
 - `handover:<id>`: `Handover` (items included; keep under 200 items; values over 200 KB are split into `handover:<id>:items:<n>` by the store layer).
@@ -141,7 +149,7 @@ The real demo site has about 10 seeded people and the owner has no issues and no
 - `cover:<accountId>`: `string[]` handover ids (active only)
 - `issue:<KEY>`: `{ handoverId }`
 - `ledger:<handoverId>:<at epoch ms, 13 digits>:<random>`: one `LedgerEntry` per key, written once and never read back to modify, so two Jira events for the same handover arriving together cannot overwrite each other. `readLedger` lists by prefix (`Store.list`, KVS query `beginsWith`, 100 per page with cursor) and sorts by `at`.
-- `settings:demo`: `{ issueKeys: string[], pageId?: string, projectKey?: string, colleagues?: Person[] }`
+- `settings:demo`: `{ issueKeys: string[], pageId?: string, projectKey?: string, colleagues?: Person[], createdBy?: string }`
 - Read-modify-write is kept for `owner:`, `cover:` and `issue:` keys because they are written only from one user's own actions (pass, take back, draft edits), never from concurrent Jira events.
 
 ## UI design direction

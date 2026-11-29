@@ -22,6 +22,7 @@ import {
   removeDemoData,
   runPass,
   runTakeBack,
+  scopeFor,
   simulateWhileAway,
   siteUrlFor,
   type Caller,
@@ -49,7 +50,10 @@ export function createHandlers(deps: Deps = defaultDeps()): Record<string, Handl
         today: todayUTC(deps.clock()),
         ...(draft?.status === 'draft' ? { draft } : {}),
         ...(active?.status === 'active' ? { active } : {}),
-        covering: covering.filter((h) => h.status === 'active' && h.owner.accountId !== caller.accountId),
+        covering: covering
+          .filter((h) => h.status === 'active' && h.owner.accountId !== caller.accountId)
+          .map((h) => scopeFor(h, caller.accountId))
+          .filter((h): h is Handover => !!h),
         ...(returned?.status === 'returned' ? { returned } : {}),
       };
     },
@@ -169,8 +173,8 @@ export function createHandlers(deps: Deps = defaultDeps()): Record<string, Handl
       return loadDemoData(deps, caller, payload);
     },
 
-    async removeDemoData() {
-      return removeDemoData(deps);
+    async removeDemoData(_payload, caller) {
+      return removeDemoData(deps, caller);
     },
 
     async simulateWhileAway(payload: { id: string }, caller) {

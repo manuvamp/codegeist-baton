@@ -53,7 +53,7 @@ export interface Store { get<T>(key: string): Promise<T | undefined>; set<T>(key
 export class MemoryStore implements Store {}
 // repo.ts
 export interface OwnerIndex { draftId?: string; activeId?: string; history: string[] }
-export interface DemoState { issueKeys: string[]; pageId?: string; projectKey?: string; colleagues?: Person[] }
+export interface DemoState { issueKeys: string[]; pageId?: string; projectKey?: string; colleagues?: Person[]; createdBy?: string }
 export class Repo {
   constructor(store: Store, idGen?: () => string)
   newId(): string
@@ -67,6 +67,7 @@ export class Repo {
   listCovering(accountId: string): Promise<Handover[]>
   indexIssue(issueKey: string, handoverId: string): Promise<void>
   unindexIssue(issueKey: string): Promise<void>
+  unindexIssueIf(issueKey: string, handoverId: string): Promise<void> // only while issue:<key> still points at handoverId (take back uses this)
   handoverForIssue(issueKey: string): Promise<Handover | undefined>
   appendLedger(handoverId: string, entries: LedgerEntry[]): Promise<void> // one KVS key per entry: ledger:<id>:<at ms, 13 digits>:<random>; safe for concurrent appends
   readLedger(handoverId: string): Promise<LedgerEntry[]>   // lists by prefix, sorted by at
@@ -87,3 +88,8 @@ Resolvers, Rovo actions, triggers, KVS store adapter (`src/forge/kvsStore.ts` im
 - `ledger.ts`: `demoActor(actor, text)` (names the colleague of a "Demo: (on behalf of X)" comment as "X (demo)").
 - Types: `Recap.cover?`, `IssueBrief.today?`, `ItemFacts.labels?`.
 - `service.ts`: `takeBackPlanFor(h)`, `ledgerFor(deps, h, caller)`.
+
+## Added in the review fixes (2026-11-29)
+- `service.ts`: `scopeFor(h, accountId): Handover | undefined` (who sees what; DESIGN "Who sees what"), `CONFLUENCE_SKIPPED`; `callerFrom(context)` takes no payload; `removeDemoData(deps, caller)`; `Caller.cloudId?` keys the site URL cache.
+- `ledger.ts`: `isRestrictedComment(c)` (comment `visibility` set or `jsdPublic === false`: never quoted or scanned).
+- Types: `Handover.passStartedAt?`; raw: `JiraComment.visibility?`, `JiraComment.jsdPublic?` (and the same on `JiraEvent.comment`); repo: `DemoState.createdBy?`, `Repo.unindexIssueIf`.

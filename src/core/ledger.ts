@@ -114,11 +114,21 @@ export function demoActor(actor: Person | undefined, text: string | undefined): 
   return { ...actor, displayName: `${m[1].trim()} (demo)` };
 }
 
+/**
+ * A comment restricted to a role or group, or a JSM internal note. Baton shows handover data to
+ * covers who may not be allowed to read it, so such comments are never quoted or scanned.
+ */
+export function isRestrictedComment(c: { visibility?: { type: string; value: string } | null; jsdPublic?: boolean } | null | undefined): boolean {
+  return !!c && (!!c.visibility || c.jsdPublic === false);
+}
+
 function commentEntry(
   ctx: MapCtx,
   body: Parameters<typeof adfToText>[0],
   ownerId: string,
+  restricted = false,
 ): LedgerEntry {
+  if (restricted) return base(ctx, 'commented'); // that someone commented, never what they wrote
   const text = adfToText(body);
   const e = base({ ...ctx, actor: demoActor(ctx.actor, text) }, 'commented');
   if (text) e.excerpt = excerpt(text, 300);
@@ -152,7 +162,7 @@ export function eventToEntries(event: JiraEvent, handover: Handover): LedgerEntr
     // Product events carry only the comment author's accountId (no displayName): name them from the handover.
     const ca = event.comment.author;
     const author = ca?.accountId ? resolvePerson(ca.accountId, ca.displayName, people) : actor;
-    out.push(commentEntry({ ...ctx, actor: author, at: event.comment.created ?? at }, event.comment.body, handover.owner.accountId));
+    out.push(commentEntry({ ...ctx, actor: author, at: event.comment.created ?? at }, event.comment.body, handover.owner.accountId, isRestrictedComment(event.comment)));
     return out;
   }
 
@@ -202,6 +212,7 @@ export function historyToEntries(issue: JiraIssue, handover: Handover): LedgerEn
         { handoverId: handover.id, issueKey: issue.key, at: c.created, actor: userToPerson(c.author) },
         c.body,
         handover.owner.accountId,
+        isRestrictedComment(c),
       ),
     );
   }

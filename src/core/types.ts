@@ -138,6 +138,7 @@ export interface Handover {
   status: HandoverStatus;
   createdAt: ISODate;
   passedAt?: ISODate;
+  passStartedAt?: ISODate; // set while a pass runs, cleared when it ends; a second pass within 60 s is refused
   returnedAt?: ISODate;
   items: WorkItem[];
   sourceStatus: SourceStatus[];

@@ -3,7 +3,7 @@ import type { Store } from './store';
 import type { Handover, LedgerEntry, Person } from './types';
 
 export interface OwnerIndex { draftId?: string; activeId?: string; history: string[] }
-export interface DemoState { issueKeys: string[]; pageId?: string; projectKey?: string; colleagues?: Person[] }
+export interface DemoState { issueKeys: string[]; pageId?: string; projectKey?: string; colleagues?: Person[]; createdBy?: string }
 
 export const ITEMS_PER_CHUNK = 40;
 
@@ -105,6 +105,12 @@ export class Repo {
 
   async unindexIssue(issueKey: string): Promise<void> {
     await this.store.delete(K.issue(issueKey));
+  }
+
+  /** Removes issue:<key> only while it still points at this handover (a newer one may own the key). */
+  async unindexIssueIf(issueKey: string, handoverId: string): Promise<void> {
+    const idx = await this.store.get<{ handoverId: string }>(K.issue(issueKey));
+    if (idx?.handoverId === handoverId) await this.store.delete(K.issue(issueKey));
   }
 
   async handoverForIssue(issueKey: string): Promise<Handover | undefined> {

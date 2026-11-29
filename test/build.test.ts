@@ -417,3 +417,14 @@ describe('buildItems: the Acme run', () => {
     expect(JSON.stringify(acmeInput)).toBe(before);
   });
 });
+
+describe('issueFacts: restricted comments', () => {
+  it('never quotes a restricted comment or JSM internal note in recentComments or lastQuestion', () => {
+    const open = comment(priya, '2026-12-10T10:00:00.000Z', 'Public note');
+    const internal = { ...comment(lee, '2026-12-12T10:00:00.000Z', 'Internal note'), jsdPublic: false };
+    const restricted = { ...comment(arjun, '2026-12-14T10:00:00.000Z', adf(manu, ' secret ping?')), visibility: { type: 'group', value: 'admins' } };
+    const f = issueFacts(issue('A-1', {}, [open, internal, restricted]), OWNER);
+    expect(f.recentComments?.map((c) => c.excerpt)).toEqual(['Public note']);
+    expect(f.lastQuestion).toBeUndefined();
+  });
+});

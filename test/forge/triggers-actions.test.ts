@@ -113,6 +113,9 @@ describe('Rovo actions', () => {
     expect(saved.stateOfPlay).toMatchObject({ stands: 'Rovo stands.', source: 'rovo' });
 
     expect(await getHandoverDraft({}, {})).toMatch(/could not tell who you are/);
+    // An accountId inside the payload is never trusted.
+    expect(await getHandoverDraft({ context: { accountId: OWNER.accountId } }, {})).toMatch(/could not tell who you are/);
+    expect(await getHandoverDraft({}, { principal: { accountId: OWNER.accountId } })).toContain('Handover h1 (draft)');
     setActionDeps(undefined);
   });
 

@@ -18,6 +18,7 @@ import {
   computeRecap,
   defaultDeps,
   issueBriefFor,
+  ledgerFor,
   loadOwned,
   siteUrlFor,
   type Caller,
@@ -38,7 +39,7 @@ export function setActionDeps(d: Deps | undefined): void {
 function action(what: string, fn: ActionFn) {
   return async (payload: unknown, context?: unknown): Promise<string> => {
     try {
-      const caller = callerFrom(context, payload);
+      const caller = callerFrom(context);
       const out = await fn((payload ?? {}) as Record<string, unknown>, caller, depsOverride ?? defaultDeps());
       return out.length > MAX_OUTPUT ? out.slice(0, MAX_OUTPUT) + '\n(cut short)' : out;
     } catch (e) {
@@ -228,7 +229,7 @@ export const changesSince = action('list the changes', async (payload, caller, d
   for (const h of handovers) {
     const since = sinceIn ?? h.passedAt ?? h.start;
     const sinceMs = Date.parse(since);
-    const entries = (await deps.repo.readLedger(h.id)).filter((e) => Date.parse(e.at) >= sinceMs).sort((a, b) => a.at.localeCompare(b.at));
+    const entries = (await ledgerFor(deps, h, caller)).filter((e) => Date.parse(e.at) >= sinceMs).sort((a, b) => a.at.localeCompare(b.at));
     const whose = h.owner.accountId === caller.accountId ? 'your handover' : `${h.owner.displayName}'s handover (you cover it)`;
     out.push(`Since ${formatDate(since.slice(0, 10), today)} on ${whose} ${h.id}: ${entries.length ? entries.length + ' changes' : 'no changes recorded'}.`);
     out.push(...entries.slice(-40).map((e) => '- ' + ledgerLine(e, today)));

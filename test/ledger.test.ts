@@ -192,3 +192,25 @@ describe('comment events without author names', () => {
     expect(e.actor?.displayName).toBe('');
   });
 });
+
+describe('restricted comments', () => {
+  it('records that someone commented but never the text or a mention, for visibility-restricted comments and JSM internal notes', () => {
+    const body = adf(men(manu), txt(' salary review numbers attached'));
+    const restricted: JiraEvent = {
+      eventType: 'avi:jira:commented:issue',
+      issue: { id: '12', key: 'PAY-12' },
+      atlassianId: 'u-arjun',
+      comment: { id: 'c9', author: ju(arjun), created: '2026-12-28T09:59:00.000Z', body, visibility: { type: 'role', value: 'Administrators' } },
+      timestamp: TS,
+    };
+    const [e] = eventToEntries(restricted, h);
+    expect(e).toMatchObject({ type: 'commented', actor: arjun });
+    expect(e.excerpt).toBeUndefined();
+    expect(e.mentionsOwner).toBeUndefined();
+
+    const internal = { ...comment(lee, '2027-01-02T10:00:00.000Z', body), jsdPublic: false };
+    const [hist] = historyToEntries(issue('PAY-15', 'x', { comments: [internal] }), h);
+    expect(hist).toMatchObject({ type: 'commented' });
+    expect(hist.excerpt).toBeUndefined();
+  });
+});

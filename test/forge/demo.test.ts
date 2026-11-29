@@ -146,6 +146,16 @@ describe('loadDemoData', () => {
     expect((await repo.getDemo())!.pageId).toBeUndefined();
   });
 
+  it('stores who loaded it, refuses a load over someone else\'s set, and checks the space id', async () => {
+    demoEndpoints();
+    const { repo, handlers } = setup();
+    await expect(handlers.loadDemoData({ projectKey: 'PROJ', spaceId: '1 OR 1=1' }, as(OWNER))).rejects.toThrow('That Confluence space is not valid.');
+    expect(fake.calls).toHaveLength(0);
+    await handlers.loadDemoData({ projectKey: 'PROJ', spaceId: '100' }, as(OWNER));
+    expect((await repo.getDemo())!.createdBy).toBe(OWNER.accountId);
+    await expect(handlers.loadDemoData({ projectKey: 'PROJ' }, as(COVER))).rejects.toThrow(/Someone else loaded the demo data/);
+  });
+
   it('refuses a second load and stops when nothing can be created', async () => {
     demoEndpoints();
     const { handlers } = setup();
@@ -162,9 +172,9 @@ describe('loadDemoData', () => {
 describe('removeDemoData', () => {
   beforeEach(() => fake.reset());
 
-  it('deletes issues by stored keys and label, plus the page, and clears the state', async () => {
+  it('deletes only the stored demo issues and the page, never a label-search hit, and clears the state', async () => {
     const { repo, handlers } = setup();
-    await repo.setDemo({ issueKeys: ['PROJ-1', 'PROJ-2', 'PROJ-3'], pageId: '777', projectKey: 'PROJ' });
+    await repo.setDemo({ issueKeys: ['PROJ-1', 'PROJ-2', 'PROJ-3'], pageId: '777', projectKey: 'PROJ', createdBy: OWNER.accountId });
     fake
       .on('POST', /^\/rest\/api\/3\/issue\/bulkfetch$/, () => ({
         body: { issues: [issue('PROJ-1', { labels: [DEMO_LABEL] }), issue('PROJ-2', { labels: [DEMO_LABEL] }), issue('PROJ-3', { labels: ['mine'] })] },
@@ -173,19 +183,18 @@ describe('removeDemoData', () => {
       .on('DELETE', /^\/rest\/api\/3\/issue\/[^/]+$/, () => ({ status: 204 }))
       .on('DELETE', /^\/wiki\/api\/v2\/pages\/777$/, () => ({ status: 204 }));
     const out = (await handlers.removeDemoData({}, as(OWNER))) as any;
-    expect(out.removed).toBe(4); // 3 demo issues (one found by label) + the page; PROJ-3 has no demo label and stays
+    expect(out.removed).toBe(3); // 2 demo issues + the page; PROJ-3 has no demo label and stays
     expect(out.remaining).toEqual([]);
-    expect(fake.log((c) => c.method === 'DELETE').sort()).toEqual(['user DELETE /rest/api/3/issue/PROJ-1', 'user DELETE /rest/api/3/issue/PROJ-2', 'user DELETE /rest/api/3/issue/PROJ-9', 'user DELETE /wiki/api/v2/pages/777']);
-    expect(fake.calls.find((c) => c.path === '/rest/api/3/search/jql')!.body.jql).toBe('labels = "baton-demo" AND reporter = currentUser()');
+    expect(fake.log((c) => c.method === 'DELETE').sort()).toEqual(['user DELETE /rest/api/3/issue/PROJ-1', 'user DELETE /rest/api/3/issue/PROJ-2', 'user DELETE /wiki/api/v2/pages/777']);
+    expect(fake.calls.some((c) => c.path === '/rest/api/3/search/jql')).toBe(false);
     expect(await repo.getDemo()).toBeUndefined();
   });
 
   it('keeps what it could not delete in the state and says so', async () => {
     const { repo, handlers } = setup();
-    await repo.setDemo({ issueKeys: ['PROJ-1', 'PROJ-2'], pageId: '777', projectKey: 'PROJ' });
+    await repo.setDemo({ issueKeys: ['PROJ-1', 'PROJ-2'], pageId: '777', projectKey: 'PROJ', createdBy: OWNER.accountId });
     fake
       .on('POST', /^\/rest\/api\/3\/issue\/bulkfetch$/, () => ({ body: { issues: [issue('PROJ-1', { labels: [DEMO_LABEL] }), issue('PROJ-2', { labels: [DEMO_LABEL] })] } }))
-      .on('POST', /^\/rest\/api\/3\/search\/jql$/, () => ({ status: 400, body: {} }))
       .on('DELETE', /issue\/PROJ-1$/, () => ({ status: 204 }))
       .on('DELETE', /issue\/PROJ-2$/, () => ({ status: 403, body: { errorMessages: ['No.'] } }))
       .on('DELETE', /pages\/777$/, () => ({ status: 404 }));
@@ -193,10 +202,25 @@ describe('removeDemoData', () => {
     expect(out.removed).toBe(1);
     expect(out.remaining).toEqual(['PROJ-2']);
     expect(out.message).toMatch(/could not delete PROJ-2/);
-    expect(out.steps.filter((s: any) => !s.ok).map((s: any) => s.step)).toEqual(['Find labelled issues', 'Delete issue']);
+    expect(out.steps.filter((s: any) => !s.ok).map((s: any) => s.step)).toEqual(['Delete issue']);
     const left = (await repo.getDemo())!;
     expect(left.issueKeys).toEqual(['PROJ-2']);
     expect(left.pageId).toBeUndefined();
+  });
+
+  it('only the person who loaded the demo can remove it; the app fallback needs the caller as reporter', async () => {
+    const { repo, handlers } = setup();
+    await repo.setDemo({ issueKeys: ['PROJ-1', 'PROJ-2'], projectKey: 'PROJ', createdBy: OWNER.accountId });
+    await expect(handlers.removeDemoData({}, as(COVER))).rejects.toThrow('Only the person who loaded the demo data can remove it.');
+    expect(fake.calls).toHaveLength(0);
+
+    const someoneElse = { accountId: 'other-9', displayName: 'Other', accountType: 'atlassian' };
+    fake
+      .on('POST', /^\/rest\/api\/3\/issue\/bulkfetch$/, () => ({ body: { issues: [issue('PROJ-1', { labels: [DEMO_LABEL] }), issue('PROJ-2', { labels: [DEMO_LABEL], reporter: someoneElse })] } }))
+      .on('DELETE', /^\/rest\/api\/3\/issue\/[^/]+$/, (c) => (c.actor === 'app' ? { status: 204 } : { status: 403, body: { errorMessages: ['No.'] } }));
+    const out = (await handlers.removeDemoData({}, as(OWNER))) as any;
+    expect(fake.log((c) => c.method === 'DELETE' && c.actor === 'app')).toEqual(['app DELETE /rest/api/3/issue/PROJ-1']); // never PROJ-2, reported by someone else
+    expect(out.remaining).toEqual(['PROJ-2']);
   });
 });
 
@@ -292,6 +316,13 @@ describe('simulateWhileAway', () => {
     const none = await activeDemo({ keys: [] });
     await expect(none.handlers.simulateWhileAway({ id: 'h1' }, as(OWNER))).rejects.toThrow(/None of the handed-over issues are Baton demo issues/);
     expect(fake.calls.filter((c) => c.method !== 'GET')).toHaveLength(0);
+  });
+
+  it('skips demo issues the caller cannot read (missing from the fresh read)', async () => {
+    const { handlers } = await activeDemo();
+    fake.on('POST', /^\/rest\/api\/3\/issue\/bulkfetch$/, () => ({ body: { issues: [issue('PROJ-1', { labels: [DEMO_LABEL] })] } }));
+    await handlers.simulateWhileAway({ id: 'h1' }, as(OWNER));
+    expect(fake.calls.filter((c) => c.method !== 'GET' && c.path !== '/rest/api/3/issue/bulkfetch').every((c) => c.path.includes('PROJ-1'))).toBe(true);
   });
 
   it('skips issues that are already done and refuses when none is left', async () => {

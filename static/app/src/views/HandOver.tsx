@@ -344,17 +344,20 @@ function PreviewModal({ h, onClose }: { h: Handover; onClose: () => void }) {
 function PassModal({ h, onClose, onPassed, onChange }: { h: Handover; onClose: () => void; onPassed: (h: Handover) => void; onChange: (h: Handover) => void }) {
   const [spaces, setSpaces] = useState<Space[]>();
   const [spaceId, setSpaceId] = useState<string | undefined>(h.spaceId);
+  const [spacesFailed, setSpacesFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
   useEffect(() => {
     api.listSpaces()
       .then((s) => { setSpaces(s); if (!h.spaceId && s[0]) setSpaceId(s[0].id); })
-      .catch((e) => setError(`Could not list Confluence spaces. ${readableError(e)}`));
+      .catch(() => setSpacesFailed(true));
   }, [h.spaceId]);
 
   const plan = useMemo(() => buildPlan(h), [h]);
   const space = spaces?.find((s) => s.id === spaceId);
+  // No Confluence, or no space the user can create pages in: the Jira steps still run, the page is skipped.
+  const noConfluence = !h.spaceId && (spacesFailed || (spaces !== undefined && spaces.length === 0));
 
   const confirm = async () => {
     setBusy(true);
@@ -375,7 +378,7 @@ function PassModal({ h, onClose, onPassed, onChange }: { h: Handover; onClose: (
       footer={
         <>
           <Button kind="subtle" onClick={onClose} disabled={busy}>Not yet</Button>
-          <Button kind="baton" onClick={confirm} loading={busy} disabled={!spaceId}>{busy ? 'Passing the baton…' : 'Pass the baton'}</Button>
+          <Button kind="baton" onClick={confirm} loading={busy} disabled={!spaceId && !noConfluence}>{busy ? 'Passing the baton…' : 'Pass the baton'}</Button>
         </>
       }
     >
@@ -384,14 +387,14 @@ function PassModal({ h, onClose, onPassed, onChange }: { h: Handover; onClose: (
       <ul className="plan">
         <li>
           <span className="ic"><Icon.doc /></span>
-          <span style={{ flex: 1 }}>Create 1 Confluence page in {space ? <b>{space.name}</b> : 'your space'}</span>
+          <span style={{ flex: 1 }}>{noConfluence ? 'Skipped: Confluence is not available' : <>Create 1 Confluence page in {space ? <b>{space.name}</b> : 'your space'}</>}</span>
         </li>
         {plan.map((p, i) => (
           <li key={i}><span className="ic">{p.icon}</span><span style={{ flex: 1 }}>{p.text}</span></li>
         ))}
         <li className="notice"><span className="ic"><Icon.mail /></span><span>Jira will also send its usual assignment emails.</span></li>
       </ul>
-      <div className="field">
+      {!noConfluence && <div className="field">
         <label htmlFor="space">Confluence space for the page</label>
         {spaces ? (
           <select id="space" className="select" value={spaceId ?? ''} onChange={(e) => setSpaceId(e.target.value)} disabled={busy}>
@@ -399,9 +402,9 @@ function PassModal({ h, onClose, onPassed, onChange }: { h: Handover; onClose: (
             {spaces.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.key})</option>)}
           </select>
         ) : (
-          !error && <div className="muted"><Spinner /> Loading spaces…</div>
+          <div className="muted"><Spinner /> Loading spaces…</div>
         )}
-      </div>
+      </div>}
       <p className="muted small" style={{ marginBottom: 0 }}>{coverMentionLine(h)}</p>
     </Modal>
   );

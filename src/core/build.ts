@@ -1,5 +1,6 @@
 // Turns raw Jira and Confluence data into ranked WorkItems. Pure. See docs/DESIGN.md "Act 1".
 import { excerpt } from './adf';
+import { isRestrictedComment } from './ledger';
 import { suggestIssueCovers, suggestPageCovers } from './cover';
 import type { JiraChangeItem, JiraHistory, JiraIssue, RawPage } from './raw';
 import {
@@ -89,14 +90,16 @@ export function issueFacts(issue: JiraIssue, ownerId: string, today?: ISODate): 
     facts.lastActivity = { by: toPerson(latestHistory.author) ?? someone, at: latestHistory.created, what: describeHistory(latestHistory, today) };
   }
 
+  // Restricted comments (role/group visibility, JSM internal notes) are never quoted: covers read these facts.
   const q = isWaitingOnOwner(issue, ownerId);
-  if (q.waiting && q.question) facts.lastQuestion = q.question;
+  const latest = comments[comments.length - 1];
+  if (q.waiting && q.question && !isRestrictedComment(latest)) facts.lastQuestion = q.question;
 
   const { blocks, blockedBy } = blockLinks(issue);
   if (blocks.length > 0) facts.blocks = blocks;
   if (blockedBy.length > 0) facts.blockedBy = blockedBy;
 
-  const recent = [...comments].reverse().slice(0, 5);
+  const recent = comments.filter((c) => !isRestrictedComment(c)).reverse().slice(0, 5);
   const mapped = recent.flatMap((c) => {
     const by = toPerson(c.author);
     return by ? [{ by, at: c.created, excerpt: excerpt(commentText(c.body, users), 300) }] : [];

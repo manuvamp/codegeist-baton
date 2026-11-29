@@ -21,6 +21,7 @@ export const DEMO_LABEL = 'baton-demo';
 export interface Caller {
   accountId: string;
   siteUrl?: string;
+  cloudId?: string;
 }
 
 export interface Deps {
@@ -34,20 +35,42 @@ export function defaultDeps(): Deps {
 
 // ------------------------------------------------------------------ identity and access
 
-/** Reads the caller from a Forge invocation context. Throws a plain error if there is none. */
-export function callerFrom(context: unknown, payload?: unknown): Caller {
-  const c = (context ?? {}) as { accountId?: string; siteUrl?: string; principal?: { accountId?: string } };
-  const pc = ((payload ?? {}) as { context?: { accountId?: string } }).context;
-  const accountId = c.accountId ?? c.principal?.accountId ?? pc?.accountId;
+/**
+ * Reads the caller from a Forge invocation context only (never from the payload, which the
+ * client or the agent controls). Throws a plain error if there is none.
+ */
+export function callerFrom(context: unknown): Caller {
+  const c = (context ?? {}) as { accountId?: string; siteUrl?: string; cloudId?: string; principal?: { accountId?: string } };
+  const source = typeof c.accountId === 'string' && c.accountId ? 'context.accountId' : typeof c.principal?.accountId === 'string' && c.principal.accountId ? 'context.principal.accountId' : undefined;
+  const accountId = source === 'context.accountId' ? c.accountId : source ? c.principal?.accountId : undefined;
+  console.log(`Baton caller: resolved from ${source ?? 'nothing'}`); // the source name only, never the id
   if (!accountId || typeof accountId !== 'string') throw new Error('Baton could not tell who you are. Sign in to Atlassian and try again.');
-  return { accountId, siteUrl: typeof c.siteUrl === 'string' ? c.siteUrl.replace(/\/$/, '') : undefined };
+  return {
+    accountId,
+    siteUrl: typeof c.siteUrl === 'string' ? c.siteUrl.replace(/\/$/, '') : undefined,
+    ...(typeof c.cloudId === 'string' && c.cloudId ? { cloudId: c.cloudId } : {}),
+  };
 }
 
 export const isOwner = (h: Handover, accountId: string): boolean => h.owner.accountId === accountId;
 
-/** Owner, the default cover, or the cover of any item may read a handover. */
+/**
+ * What one person may see of a handover (DESIGN "Who sees what"): the owner sees all of it; the
+ * default cover sees every included item; an item cover sees only the included items they cover.
+ * Nobody but the owner sees a draft, and someone who covers nothing sees nothing (undefined).
+ */
+export function scopeFor(h: Handover, accountId: string): Handover | undefined {
+  if (isOwner(h, accountId)) return h;
+  if (h.status === 'draft') return undefined;
+  const isDefault = h.defaultCover?.accountId === accountId;
+  const items = h.items.filter((i) => i.include && (isDefault || i.cover?.accountId === accountId));
+  if (!isDefault && !items.length) return undefined;
+  const ids = new Set(items.map((i) => i.id));
+  return { ...h, items, ...(h.results ? { results: h.results.filter((r) => r.itemId === 'page' || ids.has(r.itemId)) } : {}) };
+}
+
 export function canRead(h: Handover, accountId: string): boolean {
-  return isOwner(h, accountId) || h.defaultCover?.accountId === accountId || h.items.some((i) => i.cover?.accountId === accountId);
+  return scopeFor(h, accountId) !== undefined;
 }
 
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -90,23 +113,27 @@ export async function loadOwned(deps: Deps, id: unknown, caller: Caller): Promis
   return h;
 }
 
-/** For reads: owner or a cover. */
+/** For reads: owner or a cover. Returns only the part of the handover the caller may see (scopeFor). */
 export async function loadReadable(deps: Deps, id: unknown, caller: Caller): Promise<Handover> {
   const h = await loadHandover(deps, id);
-  if (!canRead(h, caller.accountId)) throw new Error('This handover belongs to someone else.');
-  return h;
+  const scoped = scopeFor(h, caller.accountId);
+  if (!scoped) throw new Error('This handover belongs to someone else.');
+  return scoped;
 }
 
-let cachedSiteUrl: string | undefined;
+/** Site URL per site (cloudId): one Forge runtime may serve several installations. Failures are not cached. */
+const siteUrlCache = new Map<string, string>();
 export async function siteUrlFor(caller: Caller): Promise<string> {
   if (caller.siteUrl) return caller.siteUrl;
-  if (cachedSiteUrl) return cachedSiteUrl;
+  const cached = caller.cloudId ? siteUrlCache.get(caller.cloudId) : undefined;
+  if (cached) return cached;
   try {
-    cachedSiteUrl = await jira.serverBaseUrl();
+    const url = await jira.serverBaseUrl();
+    if (url && caller.cloudId) siteUrlCache.set(caller.cloudId, url);
+    return url ?? '';
   } catch {
-    cachedSiteUrl = '';
+    return '';
   }
-  return cachedSiteUrl;
 }
 
 const iso = (d: Date): string => d.toISOString();
@@ -250,6 +277,8 @@ export function applyRovoLines(
 // ------------------------------------------------------------------ act 1: pass the baton
 
 const resultKey = (itemId: string, action: PassResult['action']): string => `${itemId}|${action}`;
+const PASS_LOCK_MS = 60_000;
+export const CONFLUENCE_SKIPPED = 'Skipped: Confluence is not available, so Baton did not create the handover page.';
 
 /**
  * Pass the baton (DESIGN Act 1 step 6). Idempotent: actions already recorded as ok are skipped,
@@ -262,7 +291,12 @@ export async function runPass(deps: Deps, h0: Handover, siteUrl: string): Promis
   if (idx.activeId && idx.activeId !== h0.id) throw new Error('You already have an active handover. Take your work back first.');
   const now = deps.clock();
   const today = todayUTC(now);
-  const h: Handover = { ...h0, passedAt: h0.passedAt ?? iso(now) };
+  // A second click (or a retry) while a pass is still running would redo the same steps: refuse it.
+  // passStartedAt is cleared when a pass ends, so a stale value (a run that died) expires after 60 s.
+  if (h0.passStartedAt && now.getTime() - Date.parse(h0.passStartedAt) < PASS_LOCK_MS) {
+    throw new Error('Baton is already passing this handover. Wait a minute, then reload the page.');
+  }
+  const h: Handover = { ...h0, passedAt: h0.passedAt ?? iso(now), passStartedAt: iso(now) };
   const results = new Map<string, PassResult>();
   for (const r of h0.results ?? []) results.set(resultKey(r.itemId, r.action), r);
 
@@ -279,17 +313,34 @@ export async function runPass(deps: Deps, h0: Handover, siteUrl: string): Promis
       return false;
     }
   };
-  const persist = async (): Promise<void> => {
-    h.results = [...results.values()];
-    await deps.repo.saveHandover(h);
+  // Saves run one at a time (items finish in parallel), each with every result so far, so an
+  // interrupted pass leaves its progress stored and a retry skips the steps already done.
+  let saving: Promise<void> = Promise.resolve();
+  const persist = (): Promise<void> => {
+    saving = saving
+      .catch(() => undefined)
+      .then(async () => {
+        h.results = [...results.values()];
+        await deps.repo.saveHandover(h);
+      });
+    return saving;
   };
+  await persist(); // records passStartedAt before any write to Jira or Confluence
 
   try {
     // 1. The Confluence handover page (one briefing mention of the cover lives in it).
     if (!h.page) {
       await step('page', 'page', async () => {
-        const spaceId = h.spaceId ?? (await confluence.listCreatableSpaces('user', 1))[0]?.id;
-        if (!spaceId) throw new Error('There is no Confluence space where you can create pages.');
+        let spaceId = h.spaceId;
+        if (!spaceId) {
+          try {
+            spaceId = (await confluence.listCreatableSpaces('user', 1))[0]?.id;
+          } catch (e) {
+            if (isAuthError(e)) throw e;
+          }
+        }
+        // No Confluence (or no space the user can create in): skip the page, the Jira steps still run.
+        if (!spaceId) throw new Error(CONFLUENCE_SKIPPED);
         const rendered = renderHandoverPage(h, { today, siteUrl });
         let page: confluence.V2Page;
         try {
@@ -335,20 +386,24 @@ export async function runPass(deps: Deps, h0: Handover, siteUrl: string): Promis
         }),
       );
       await deps.repo.indexIssue(key, h.id);
+      await persist();
     });
 
     // 3. Pages the owner hands over: one footer comment each.
     const pages = h.items.filter((i) => i.kind === 'page' && i.include && i.mode === 'comment' && i.pageId);
     await mapLimit(pages, 3, async (item) => {
       await step(item.id, 'page_comment', () => confluence.addFooterComment('user', item.pageId!, pageHandoverComment(item, h, pageUrl)).then(() => undefined));
+      await persist();
     });
   } catch (e) {
+    delete h.passStartedAt;
     await persist(); // keep the progress so a retry skips what already happened
     throw e;
   }
 
   // 4. Active, with indexes.
   h.status = 'active';
+  delete h.passStartedAt;
   await persist();
   await deps.repo.setOwnerIndex(h.owner.accountId, { ...idx, activeId: h.id, draftId: idx.draftId === h.id ? undefined : idx.draftId });
   const covers = new Set(h.items.filter((i) => i.include && i.kind !== 'approval' && i.cover).map((i) => i.cover!.accountId));
@@ -399,10 +454,12 @@ export async function takeBackPlanFor(h: Handover): Promise<TakeBackPlan> {
 
 /** Ledger entries for a handover; the owner sees all of them, a cover only the items they cover. */
 export async function ledgerFor(deps: Deps, h: Handover, caller: Caller) {
+  const scoped = scopeFor(h, caller.accountId);
+  if (!scoped) return [];
   const all = dedupeEntries(await deps.repo.readLedger(h.id));
-  if (isOwner(h, caller.accountId) || h.defaultCover?.accountId === caller.accountId) return all;
-  const mine = new Set(h.items.filter((i) => i.cover?.accountId === caller.accountId && i.key).map((i) => i.key!));
-  return all.filter((e) => mine.has(e.issueKey));
+  if (isOwner(h, caller.accountId)) return all;
+  const keys = new Set(scoped.items.filter((i) => i.key).map((i) => i.key!));
+  return all.filter((e) => keys.has(e.issueKey));
 }
 
 export async function runTakeBack(deps: Deps, h0: Handover, itemIds?: string[]): Promise<{ handover: Handover; results: PassResult[] }> {
@@ -458,7 +515,7 @@ export async function runTakeBack(deps: Deps, h0: Handover, itemIds?: string[]):
     });
     const covers = new Set(h.items.map((i) => i.cover?.accountId).filter((x): x is string => !!x));
     for (const c of covers) await deps.repo.removeCovering(c, h.id);
-    for (const k of keys) await deps.repo.unindexIssue(k);
+    for (const k of keys) await deps.repo.unindexIssueIf(k, h.id); // a later handover may own the key now
   }
   return { handover: h, results };
 }
@@ -466,8 +523,9 @@ export async function runTakeBack(deps: Deps, h0: Handover, itemIds?: string[]):
 // ------------------------------------------------------------------ act 2: issue brief
 
 /**
- * The handover brief for one issue. Owner and covers always; anyone else only if Jira
- * lets them see the issue (checked as the caller), since the panel sits on the issue.
+ * The handover brief for one issue. The owner, the default cover and this item's cover always;
+ * anyone else (other covers included) only if Jira lets them see the issue (checked as the
+ * caller), since the panel sits on the issue. Nobody but the owner sees a draft.
  */
 export async function issueBriefFor(deps: Deps, issueKey: unknown, caller: Caller): Promise<IssueBrief | null> {
   const key = checkIssueKey(issueKey);
@@ -475,7 +533,9 @@ export async function issueBriefFor(deps: Deps, issueKey: unknown, caller: Calle
   if (!h) return null;
   const item = h.items.find((i) => i.kind === 'issue' && i.key === key);
   if (!item) return null;
-  if (!canRead(h, caller.accountId)) {
+  if (h.status === 'draft' && !isOwner(h, caller.accountId)) return null;
+  const trusted = isOwner(h, caller.accountId) || h.defaultCover?.accountId === caller.accountId || item.cover?.accountId === caller.accountId;
+  if (!trusted) {
     const visible = await soft(jira.getIssues('user', [key], { fields: ['summary'], changelog: false }), [] as JiraIssue[]);
     if (!visible.some((i) => i.key === key)) return null;
   }
@@ -542,14 +602,19 @@ export async function loadDemoData(
 ): Promise<{ created: string[]; colleagues: string[]; steps: DemoStep[] }> {
   const projectKey = typeof payload?.projectKey === 'string' ? payload.projectKey.trim().toUpperCase() : '';
   if (!/^[A-Z][A-Z0-9_]{0,49}$/.test(projectKey)) throw new Error('Pick a project for the demo issues.');
+  const spaceIn = payload.spaceId === undefined || payload.spaceId === null || payload.spaceId === '' ? undefined : String(payload.spaceId);
+  if (spaceIn !== undefined && !/^\d{1,20}$/.test(spaceIn)) throw new Error('That Confluence space is not valid.');
   const existing = await deps.repo.getDemo();
-  if (existing?.issueKeys?.length || existing?.pageId) throw new Error('Demo data is already loaded. Remove it first.');
+  if (existing?.issueKeys?.length || existing?.pageId) {
+    if (existing.createdBy && existing.createdBy !== caller.accountId) throw new Error('Someone else loaded the demo data on this site. Only they can remove it.');
+    throw new Error('Demo data is already loaded. Remove it first.');
+  }
   const me = await jira.myself('user');
   if (me.accountId !== caller.accountId) throw new Error('Baton could not confirm who you are. Reload the page.');
   const today = todayUTC(deps.clock());
   const issueType = await jira.pickIssueType('user', projectKey);
   const steps: DemoStep[] = [];
-  const state: DemoState = { issueKeys: [], projectKey };
+  const state: DemoState = { issueKeys: [], projectKey, createdBy: me.accountId };
   const created: string[] = [];
   const keys: (string | undefined)[] = [];
 
@@ -618,7 +683,7 @@ export async function loadDemoData(
 
   // One Confluence page owned by the user, with an open footer comment from the app.
   try {
-    const spaceId = payload.spaceId ?? (await confluence.listCreatableSpaces('user', 1))[0]?.id;
+    const spaceId = spaceIn ?? (await confluence.listCreatableSpaces('user', 1))[0]?.id;
     if (!spaceId) steps.push({ step: 'Create page', ok: false, error: 'There is no Confluence space where you can create pages.' });
     else {
       const input = {
@@ -689,7 +754,7 @@ export async function simulateWhileAway(
   for (const x of rows) fresh.set(x.key, x);
   const live = items.filter((i) => {
     const f = fresh.get(i.key!)?.fields;
-    return !f || ((f.labels ?? []).includes(DEMO_LABEL) && f.status?.statusCategory?.key !== 'done');
+    return !!f && (f.labels ?? []).includes(DEMO_LABEL) && f.status?.statusCategory?.key !== 'done'; // the caller must be able to read it
   });
   if (!live.length) throw new Error('Every demo issue is already done. Remove the demo data and load it again to repeat the demo.');
 
@@ -766,34 +831,41 @@ export async function simulateWhileAway(
   };
 }
 
-export async function removeDemoData(deps: Deps): Promise<{ removed: number; remaining: string[]; steps: DemoStep[]; message?: string }> {
+/**
+ * Removes the demo set: only the stored keys and page (never a label search, which could reach
+ * real issues), only for the person who loaded it, only issues still labelled baton-demo.
+ * The app-account fallback deletes an issue only if the caller is still its reporter.
+ */
+export async function removeDemoData(deps: Deps, caller: Caller): Promise<{ removed: number; remaining: string[]; steps: DemoStep[]; message?: string }> {
   const demo = await deps.repo.getDemo();
+  if (demo?.createdBy && demo.createdBy !== caller.accountId) throw new Error('Only the person who loaded the demo data can remove it.');
   const steps: DemoStep[] = [];
   const known = new Map<string, JiraIssue>();
   const storedKeys = demo?.issueKeys ?? [];
   if (storedKeys.length) {
-    const found = await runStep(steps, 'Look up demo issues', undefined, () => jira.getIssues('user', storedKeys, { fields: ['labels'], changelog: false }));
-    for (const x of found ?? []) known.set(x.key, x);
+    const found = await runStep(steps, 'Look up demo issues', undefined, () => jira.getIssues('user', storedKeys, { fields: ['labels', 'reporter'], changelog: false }));
+    for (const x of found ?? []) if (storedKeys.includes(x.key)) known.set(x.key, x);
   }
-  // Anything else Baton labelled and the user created (a load that stopped half way, or lost state).
-  const labelled = await runStep(steps, 'Find labelled issues', undefined, () =>
-    jira.searchJql('user', `labels = ${jira.jqlString(DEMO_LABEL)} AND reporter = currentUser()`, { max: 100, fields: ['labels'], changelog: false }),
-  );
-  for (const x of labelled ?? []) known.set(x.key, x);
 
   let removed = 0;
   const remaining: string[] = [];
   for (const issue of known.values()) {
     if (!(issue.fields.labels ?? []).includes(DEMO_LABEL)) continue; // only ever delete Baton's demo issues
+    // A demo set stored before createdBy existed: only the issue's reporter may remove it.
+    if (!demo?.createdBy && issue.fields.reporter?.accountId !== caller.accountId) {
+      remaining.push(issue.key);
+      steps.push({ step: 'Delete issue', ok: false, key: issue.key, error: 'You did not create this demo issue.' });
+      continue;
+    }
     let gone = await runStep(steps, 'Delete issue', issue.key, () => jira.deleteIssue('user', issue.key).then(() => true as const));
-    if (!gone) {
-      // The failed attempt is recorded above; the app may still be allowed to delete it.
+    if (!gone && issue.fields.reporter?.accountId === caller.accountId) {
+      // The failed attempt is recorded above; the app may still delete the caller's own demo issue.
       try {
         await jira.deleteIssue('app', issue.key);
         gone = true;
         steps.push({ step: 'Delete issue (as the app)', ok: true, key: issue.key });
-      } catch (e) {
-        if (isAuthError(e)) throw e;
+      } catch (err) {
+        if (isAuthError(err)) throw err;
       }
     }
     if (gone) {

@@ -1,5 +1,5 @@
 // In-memory implementation of every Baton resolver, for `npm run dev`, screenshots and demos.
-// URL switches: ?scenario=fresh|draft|active|returned  ?rovo=off  ?fail=1  ?covering=0  ?slow=0
+// URL switches: ?scenario=fresh|draft|active|returned  ?rovo=off  ?fail=1  ?covering=0  ?slow=0  ?confluence=off
 import type {
   Handover,
   IssueBrief,
@@ -16,6 +16,7 @@ import { ARJUN, DANA, LEE, MANU, PEOPLE, PRIYA, ROVO_LINES, SAM, SITE, TODAY, le
 const q = new URLSearchParams(window.location.search);
 const scenario = q.get('scenario') ?? (q.get('view') === 'panel' ? 'active' : 'fresh');
 const failOne = q.get('fail') === '1';
+const confluenceOff = q.get('confluence') === 'off';
 const slow = q.get('slow') !== '0';
 
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
@@ -89,8 +90,16 @@ function resultsFor(it: WorkItem, h: Handover): PassResult[] {
 
 function doPass(h: Handover) {
   const pageId = '889120';
-  h.page = { id: pageId, url: `${SITE}/wiki/spaces/PROD/pages/${pageId}`, title: `Handover: ${h.owner.displayName}, Dec 20 to Jan 4` };
-  h.results = [{ itemId: 'page', action: 'page', ok: true }, ...h.items.flatMap((it) => resultsFor(it, h))];
+  if (confluenceOff) {
+    // Same as the backend: the Jira steps run, the page step is recorded as skipped.
+    h.results = [
+      { itemId: 'page', action: 'page', ok: false, error: 'Skipped: Confluence is not available, so Baton did not create the handover page.' },
+      ...h.items.filter((it) => it.kind !== 'page').flatMap((it) => resultsFor(it, h)),
+    ];
+  } else {
+    h.page = { id: pageId, url: `${SITE}/wiki/spaces/PROD/pages/${pageId}`, title: `Handover: ${h.owner.displayName}, Dec 20 to Jan 4` };
+    h.results = [{ itemId: 'page', action: 'page', ok: true }, ...h.items.flatMap((it) => resultsFor(it, h))];
+  }
   h.status = 'active';
   h.passedAt = '2026-12-19T17:42:00Z';
   state.activeId = h.id;
@@ -232,6 +241,7 @@ export async function handle(name: string, p: Record<string, unknown>): Promise<
     }
     case 'listSpaces':
       await wait(300);
+      if (confluenceOff) throw new Error('Confluence is not reachable from Baton on this site. Connect Baton to Confluence to create the handover page.');
       return [
         { id: 's-prod', key: 'PROD', name: 'Product' },
         { id: 's-eng', key: 'ENG', name: 'Engineering' },
@@ -291,7 +301,7 @@ export async function handle(name: string, p: Record<string, unknown>): Promise<
     case 'retryFailed': {
       await wait(1400);
       const h = must(p.id);
-      h.results = (h.results ?? []).map((r) => (r.ok ? r : { itemId: r.itemId, action: r.action, ok: true }));
+      h.results = (h.results ?? []).map((r) => (r.ok || (confluenceOff && r.itemId === 'page') ? r : { itemId: r.itemId, action: r.action, ok: true }));
       return clone(h);
     }
     case 'recap':

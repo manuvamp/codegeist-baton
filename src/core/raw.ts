@@ -26,6 +26,10 @@ export interface JiraComment {
   created: ISODate; // timestamp
   updated?: ISODate;
   body: AdfNode | string; // ADF doc from REST v3; string tolerated
+  /** Set when the comment is restricted to a role or group. */
+  visibility?: { type: string; value: string } | null;
+  /** false for a JSM internal note. */
+  jsdPublic?: boolean;
 }
 
 export interface JiraChangeItem {
@@ -99,7 +103,7 @@ export interface JiraEvent {
   atlassianId?: string; // actor accountId
   user?: { accountId: string; displayName?: string };
   changelog?: { id?: string; items: JiraChangeItem[] };
-  comment?: { id: string; author?: JiraUser; body?: AdfNode | string; created?: ISODate };
+  comment?: { id: string; author?: JiraUser; body?: AdfNode | string; created?: ISODate; visibility?: { type: string; value: string } | null; jsdPublic?: boolean };
   timestamp?: number; // epoch ms
   selfGenerated?: boolean;
 }

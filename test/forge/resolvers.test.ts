@@ -7,6 +7,7 @@ vi.mock('@forge/kvs', async () => (await import('./fakeForge')).forgeKvsMock());
 import { MemoryStore } from '../../src/core/store';
 import { Repo } from '../../src/core/repo';
 import { createHandlers } from '../../src/forge/resolvers';
+import { siteUrlFor } from '../../src/forge/service';
 import type { Handover } from '../../src/core/types';
 
 const NOW = new Date('2026-12-20T09:00:00.000Z');
@@ -253,5 +254,96 @@ describe('drafts', () => {
     expect(await handlers.discardDraft({ id: 'h1' }, as(OWNER))).toEqual({ ok: true });
     expect(await repo.getHandover('h1')).toBeUndefined();
     expect((await repo.getOwnerIndex(OWNER.accountId)).draftId).toBeUndefined();
+  });
+});
+
+describe('review fixes', () => {
+  beforeEach(() => {
+    fake.reset();
+    fakePassEndpoints();
+  });
+
+  it('passes without Confluence: Jira steps run, the page step is recorded as skipped', async () => {
+    const { handlers } = await setup(draftHandover({ spaceId: undefined, items: draftHandover().items.filter((i) => i.kind === 'issue') }));
+    fake.on('GET', /^\/wiki\/api\/v2\/spaces$/, () => ({ status: 404, body: {} }));
+    const h = (await handlers.pass({ id: 'h1' }, as(OWNER))) as Handover;
+    expect(h.status).toBe('active');
+    expect(h.page).toBeUndefined();
+    expect(h.results!.find((r) => r.itemId === 'page')).toMatchObject({ ok: false, error: expect.stringMatching(/^Skipped: Confluence is not available/) });
+    expect(h.results!.filter((r) => r.itemId !== 'page').every((r) => r.ok)).toBe(true);
+    expect(fake.calls.some((c) => c.path === '/wiki/api/v2/pages')).toBe(false);
+  });
+
+  it('scopes a handover per reader: item covers see only their items, nobody but the owner sees a draft', async () => {
+    const DEF = { accountId: 'def-1', displayName: 'Dana Default' };
+    const OTHER = { accountId: 'other-1', displayName: 'Omar Other' };
+    const base = draftHandover();
+    const h = draftHandover({
+      status: 'active',
+      passedAt: '2026-12-19T09:00:00.000Z',
+      defaultCover: DEF,
+      items: [base.items[0], { ...base.items[1], cover: OTHER }, base.items[2], { ...base.items[0], id: 'issue:PROJ-3', key: 'PROJ-3', include: false }],
+    });
+    const { repo, handlers } = await setup(h);
+    await repo.indexIssue('PROJ-2', 'h1');
+    await repo.appendLedger('h1', [ledgerEntry(), ledgerEntry({ issueKey: 'PROJ-2' })]);
+
+    const forCover = (await handlers.getHandover({ id: 'h1' }, as(COVER))) as Handover;
+    expect(forCover.items.map((i) => i.id)).toEqual(['issue:PROJ-1', 'page:55']);
+    expect(((await handlers.getLedger({ id: 'h1' }, as(COVER))) as any[]).map((e) => e.issueKey)).toEqual(['PROJ-1']);
+    expect(((await handlers.getHandover({ id: 'h1' }, as(DEF))) as Handover).items.map((i) => i.id)).toEqual(['issue:PROJ-1', 'issue:PROJ-2', 'page:55']);
+    expect(((await handlers.getHandover({ id: 'h1' }, as(OWNER))) as Handover).items).toHaveLength(4);
+
+    // Another item's brief: a cover of a different item needs Jira to show them the issue.
+    fake.on('POST', /^\/rest\/api\/3\/issue\/bulkfetch$/, () => ({ body: { issues: [] } }));
+    expect(await handlers.issueBrief({ issueKey: 'PROJ-2' }, as(COVER))).toBeNull();
+    expect(((await handlers.issueBrief({ issueKey: 'PROJ-2' }, as(OTHER))) as any).item.key).toBe('PROJ-2');
+
+    await repo.saveHandover({ ...h, status: 'draft' });
+    await expect(handlers.getHandover({ id: 'h1' }, as(COVER))).rejects.toThrow('This handover belongs to someone else.');
+    await expect(handlers.getHandover({ id: 'h1' }, as(DEF))).rejects.toThrow('This handover belongs to someone else.');
+    expect(await handlers.issueBrief({ issueKey: 'PROJ-2' }, as(OTHER))).toBeNull();
+  });
+
+  it('stores each item\'s results as it finishes, so an interrupted pass keeps its progress', async () => {
+    const { repo, handlers } = await setup();
+    let storedAtPageComment: string[] = [];
+    fake.on('POST', /^\/wiki\/api\/v2\/footer-comments$/, async () => {
+      const mid = (await repo.getHandover('h1'))!;
+      storedAtPageComment = (mid.results ?? []).filter((r) => r.ok).map((r) => `${r.itemId}|${r.action}`);
+      return { body: { id: 'fc1' } };
+    });
+    const h = (await handlers.pass({ id: 'h1' }, as(OWNER))) as Handover;
+    expect(storedAtPageComment).toEqual(expect.arrayContaining(['issue:PROJ-1|comment', 'issue:PROJ-1|assign', 'issue:PROJ-2|property']));
+    expect(h.passStartedAt).toBeUndefined();
+    expect((await repo.getHandover('h1'))!.passStartedAt).toBeUndefined();
+  });
+
+  it('refuses a second pass while one started less than 60 s ago', async () => {
+    const running = await setup(draftHandover({ passStartedAt: new Date(NOW.getTime() - 10_000).toISOString() }));
+    await expect(running.handlers.pass({ id: 'h1' }, as(OWNER))).rejects.toThrow(/already passing this handover/);
+    expect(fake.calls).toHaveLength(0);
+    const stale = await setup(draftHandover({ passStartedAt: new Date(NOW.getTime() - 120_000).toISOString() }));
+    expect(((await stale.handlers.pass({ id: 'h1' }, as(OWNER))) as Handover).status).toBe('active');
+  });
+
+  it('take back leaves the issue index alone when a newer handover owns the key', async () => {
+    const { repo, handlers } = await setup();
+    await handlers.pass({ id: 'h1' }, as(OWNER));
+    await repo.saveHandover(draftHandover({ id: 'h2', status: 'active' }));
+    await repo.indexIssue('PROJ-1', 'h2');
+    fake.on('POST', /^\/rest\/api\/3\/issue\/bulkfetch$/, () => ({ body: { issues: [issue('PROJ-1'), issue('PROJ-2')] } }));
+    await handlers.takeBack({ id: 'h1' }, as(OWNER));
+    expect((await repo.handoverForIssue('PROJ-1'))?.id).toBe('h2');
+    expect(await repo.handoverForIssue('PROJ-2')).toBeUndefined();
+  });
+
+  it('site URL cache is per site and never keeps a failed lookup', async () => {
+    let n = 0;
+    fake.on('GET', /^\/rest\/api\/3\/serverInfo$/, () => (++n === 1 ? { status: 500, body: {} } : { body: { baseUrl: `https://site${n}.atlassian.net/` } }));
+    expect(await siteUrlFor({ accountId: 'a', cloudId: 'c-1' })).toBe('');
+    expect(await siteUrlFor({ accountId: 'a', cloudId: 'c-1' })).toBe('https://site2.atlassian.net');
+    expect(await siteUrlFor({ accountId: 'a', cloudId: 'c-1' })).toBe('https://site2.atlassian.net'); // cached
+    expect(await siteUrlFor({ accountId: 'a', cloudId: 'c-2' })).toBe('https://site3.atlassian.net');
   });
 });

@@ -21,7 +21,7 @@ Status key: [x] done, [~] in progress, [ ] open, [M] only Manu can do.
 
 ## Bonus prizes
 - [~] Best Agents: rovo:agent + actions + rovo:skill (reusable), working in Rovo chat
-- [~] Best MCP: rovo:mcp tools enabled in admin, reached from an external MCP client (Claude Code), plus open-source skill.md (docs/mcp-skill.md)
+- [~] Best MCP: rovo:mcp tools enabled in admin, reached from an external MCP client (official MCP SDK, OAuth; Claude Code itself not yet run), plus open-source skill.md (docs/mcp-skill.md)
 - [ ] Teamwork Graph: only if the API returns data (default: not entered)
 - [M] Marketplace bonus: Manu's yes/no (default no)
 

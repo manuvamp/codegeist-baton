@@ -10,23 +10,27 @@ Baton hands over Jira and Confluence work before leave or a role change, keeps a
 
 ## Connect
 
-1. A site admin installs Baton on the Jira site and turns on its tools: Atlassian Administration > Apps > Sites > (your site) > Connected apps > Baton > Tools.
-2. Add the server to your client. Claude Code:
+1. A site admin installs Baton on the Jira site and turns on its tools: admin.atlassian.com > Apps > Sites > (your site) > Connected apps > Installed apps > Baton > View app details > Tools > "Expose tools to MCP-compatible apps" > Enable tools.
+2. Add the server to any MCP client that supports remote servers with OAuth. Claude Code (suggested command):
    ```
-   claude mcp add --transport http baton https://mcp.atlassian.com/forge/<app-id>
+   claude mcp add --transport http baton https://mcp.atlassian.com/forge/d6057963-94ba-4612-87e2-4b8c3ff3a1c5
    ```
-   `<app-id>` is the UUID at the end of Baton's `app.id`. Then run `/mcp` and sign in; pick the site where Baton is installed.
+   The UUID at the end is Baton's app id. In Claude Code, run `/mcp` and sign in; pick the site where Baton is installed. Atlassian's consent screen lists "Read, Write and Search" permissions for Baton: that is Atlassian's generic wording, and every Baton tool is read-only.
 3. The tools act as you and only return what you can see in Jira and Confluence.
 
-If a tool answers "Baton needs your permission first", open Baton once in Jira (Apps > Baton) or ask Baton one question in Rovo chat, then try again. This works around a known Atlassian issue where MCP consent does not persist for apps that use both Jira and Confluence.
+Verified: an MCP client built on the official MCP TypeScript SDK completed OAuth 2.1 against this endpoint and listed and called the tools. The Claude Code commands above are the suggested way and were not run by the author.
+
+If a tool answers "Baton needs your permission first", open Baton once in Jira (Apps > Baton) or ask Baton one question in Rovo chat, then try again. This is a suggested workaround for a reported Atlassian issue where MCP consent does not persist for apps that use both Jira and Confluence. It did not appear in our own tests, so the workaround is untested.
+
+Tool names are bare (`get-recap`, not `get-recap_development`) on the production install. A development install of the same app lists them with a `_development` suffix; use the names your client lists.
 
 ## Tools
 
 | Tool | Inputs | Use it when |
 |---|---|---|
-| `get-handover` | none | "Do I have a handover?", "Who am I covering for?" |
+| `get-handover` | none | "Do I have a handover?", "Who am I covering for?" (answers "You have no handover and are not covering anyone" when there is none) |
 | `whats-waiting-on-me` | none | "What is waiting on me?", before leave, first thing after leave |
-| `get-issue-brief` | `issueKey` (e.g. `PROJ-12`) | "What do I need to know about PROJ-12?", picking up a covered issue |
+| `get-issue-brief` | `issueKey` (e.g. `PROJ-12`) | "What do I need to know about PROJ-12?", picking up a covered issue (without a handover it still gives the current status, assignee, priority and last comment) |
 | `changes-since` | `since` (ISO date, optional) | "What changed on the work I cover?", "What happened since Monday?" |
 | `get-recap` | `handoverId` (optional) | "Catch me up", "What did I miss?", "I'm back" |
 | `get-handover-draft` | `handoverId` (optional) | Reviewing the owner's draft handover item by item |

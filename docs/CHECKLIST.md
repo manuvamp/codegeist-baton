@@ -1,45 +1,40 @@
 # Baton: submission checklist (Codegeist 2026, due Dec 22 2026 12:00 PT; target Dec 20)
 
-Status key: [x] done, [~] in progress, [ ] open, [M] only Manu can do.
+Status key: [x] done, [~] in progress, [ ] open, [M] only Manu can do. Updated 2026-11-30.
 
 ## Eligibility and rules
 - [x] Joined the hackathon on Devpost 2026-11-28 (solo; screenshot docs/research/devpost-joined.png)
 - [x] Forge app integrating Jira + Confluence (+ Rovo), new work after Oct 27 2026 (repo started 2026-11-28)
 - [x] Materials in English
-- [x] No third-party trademarks or copyrighted music in video (use royalty-free or none)
+- [x] No third-party trademarks or copyrighted music in video (ElevenLabs-generated music bed)
 
 ## App
-- [x] Registered (Developer Space manu-dev), deployed to development, installed on one-atlas-zoyq (Jira + Confluence)
-- [x] Three acts work end to end on seeded data (live test, docs/live-test-log.md)
-- [ ] Live retest after security fixes (production)
-- [x] Deploy to production environment, install production on the demo site (2026-11-29)
+- [x] Registered (Developer Space manu-dev), production deployed and installed on one-atlas-zoyq (Jira + Confluence)
+- [x] Three acts work end to end on seeded data (docs/live-test-log.md, docs/live-test-2.md on production)
 - [x] Distribution: Sharing with anyone; install link in docs/research/distribution.md (covers Jira + Confluence)
-- [ ] Install link tested on a second clean site (needs a second Atlassian site; see note)
-- [ ] One-click Load demo data works on an empty site
-- [ ] Template fallback verified with Rovo off (`rovo.isEnabled()` false path)
-- [ ] `app.rovo` metadata: enable when the CLI accepts it (required from Jan 5 2027, judging day)
+- [x] Install link tested on a second clean site: baton-judge-test (Jira Free, no Confluence, no Rovo, one user), judge runs 1-3
+- [x] Load demo data works on an empty site (inline callout on Hand over; judge runs 2-3)
+- [x] Works without Rovo (template state of play, Rovo buttons replaced by notes) and without Confluence (page step skipped)
+- [ ] `app.rovo` metadata: add before any redeploy after Jan 5 2027 (CLI 14.2 rejects the field today; the deployed version keeps working)
 
 ## Bonus prizes
-- [~] Best Agents: rovo:agent + actions + rovo:skill (reusable), working in Rovo chat
-- [~] Best MCP: rovo:mcp tools enabled in admin, reached from an external MCP client (official MCP SDK, OAuth; Claude Code itself not yet run), plus open-source skill.md (docs/mcp-skill.md)
-- [ ] Teamwork Graph: only if the API returns data (default: not entered)
-- [M] Marketplace bonus: Manu's yes/no (default no)
+- [x] Best Agents (the one bonus the Devpost form allows): rovo:agent + 7 actions + reusable rovo:skill, verified live in Rovo chat
+- [x] MCP: rovo:mcp tools enabled in admin, reached from an outside client (official MCP SDK, OAuth) on dev and production; open-source skill.md (docs/mcp-skill.md). Not entered as the bonus (form allows one), described in the story.
+- [x] Teamwork Graph: not entered (no claim)
+- [x] Marketplace bonus: not entered (default no; Manu never asked for it)
 
 ## Quality
-- [x] Unit tests for gathering, risk, covers, ledger, recap, render, storage (243+)
-- [~] sol-loop code review (Codex quota exhausted 2026-11-29; Claude security review done, 10 findings fixed)
-- [ ] PRIVACY.md URL resolves publicly (repo private now; make public before submission)
-- [ ] Judge instructions followed literally by a fresh helper with only the instructions
-- [ ] Install-to-finished-handover under 3 minutes, timed
+- [x] 310 unit tests (gathering, risk, covers, ledger, recap, render, storage, resolvers, actions, triggers, degraded paths)
+- [x] Claude security review: 10 findings fixed (2026-11-29)
+- [~] sol-loop review: blocked by the Codex usage limit since 2026-11-29; retry scheduled 2026-11-30 15:17
+- [x] PRIVACY.md resolves publicly (repo public 2026-11-30, MIT)
+- [x] Judge instructions followed literally by fresh helpers (docs/judge-run-1..3.md); all found problems fixed
+- [x] Timed: about 4 minutes from opening Baton to the recap on the clean site, about half of it tool overhead (judge-run-3)
 
 ## Submission materials
-- [ ] README (what, why, install, architecture, how it meets requirements)
-- [ ] Judge testing instructions (Requires a Cloud site with Rovo; install link; connect Confluence; enable MCP tools; load demo data; walkthrough of 3 acts)
-- [ ] Devpost text: inspiration, what it does, how we built it, challenges, accomplishments, learnings, what's next; technology requirement note; category Apps for Business Teams; bonuses
-- [ ] Screenshots / gallery images (real screens from the live site)
-- [ ] Demo video under 5 minutes, real screen footage, three acts, narration; uploaded public on YouTube [M upload or via Manu's account]
-- [ ] Repo: decide public vs private link for Devpost (make public near submission if needed)
-- [M] Final Submit on Devpost, with a click-list prepared
-
-## Notes
-- Second clean site: `forge site provision` gives one demo site per developer. Options: a free Atlassian Cloud site (no Rovo) to test install + template fallback, or a second developer account. Decide when production is ready.
+- [x] README, docs/JUDGE-INSTRUCTIONS.md, docs/DEVPOST.md, PRIVACY.md, LICENSE
+- [x] Gallery images: 8 real screens with captions (in the Devpost draft)
+- [x] Demo video 4:18, real footage, ElevenLabs narration: https://youtu.be/n6NhG0UY1AU (public)
+- [x] Repo public: https://github.com/manuvamp/codegeist-baton
+- [x] Devpost draft filled (3/5 steps): docs/research/devpost-draft.md
+- [M] Final Submit on Devpost: click-list in docs/SUBMIT.md

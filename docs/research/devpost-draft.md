@@ -7,6 +7,15 @@ Status: DRAFT saved. Not submitted. Manu clicks "Submit project" himself.
 - Review screenshot: D:\hackathn fire tv\codegeist-baton\docs\research\devpost-draft.png (full page, taken on the Finalization page; it shows "3/5 steps done")
 - The project was created new on 2026-11-30 (no earlier Baton draft existed under My projects).
 
+## Changes on 2026-11-30 (sync with DEVPOST.md)
+
+- About the project (story): one paragraph replaced ("Baton also works on sites without Confluence or Rovo", now with the Nov 30 clean-site re-run sentence). Whole story checked: 8,925 characters, SHA-256 of the trimmed text matches DEVPOST.md.
+- Testing instructions: step 4 replaced with the current text (form pre-fills the dates). Whole field checked: 4,197 characters, matches DEVPOST.md.
+- Thumbnail: set to gallery image 1 (`docs/screens/live2/04-gathered.png`).
+- Checked and already matching DEVPOST.md: project name, elevator pitch, the two "Try it out" links (GitHub repo and judge instructions), the install link (1,481 characters), the demo video URL, the main technology requirement text (508 characters), the 8 gallery captions in order, the category.
+- Built with: still 10 tags. Tried "Rovo agent" once: the tag field splits on the space and saved only "Rovo", so it was removed again without saving. The four multi-word tags stay missing.
+- Not touched: Bonus prize (still "Best Agents - Rovo/Assignable agents"), Terms checkbox, eligibility checkboxes, the two opinion questions, AI-tools answer, Submit.
+
 ## Project overview / Project details
 
 | Field | Entered |
@@ -18,7 +27,7 @@ Status: DRAFT saved. Not submitted. Manu clicks "Submit project" himself.
 | "Try it out" links | (2) https://github.com/manuvamp/codegeist-baton ; (3) https://github.com/manuvamp/codegeist-baton/blob/main/docs/JUDGE-INSTRUCTIONS.md . The install link is NOT here: see Problems. |
 | Image gallery (8, in order, with captions) | 1 04-gathered.png "Gathered work, ranked by risk, with a reason for every point and a suggested cover for each item." 2 03-written-by-rovo.png "Rovo has written the state of play for the items; each card says "Written by Rovo"." 3 06-success.png "The baton has been passed: a Confluence page, a comment, an assignment and a watcher for each issue, as the signed-in user." 4 11-confluence-page.png "The Confluence handover page: one mention per cover, the owner's note and what needs attention this week." 5 14-issue-panel.png "The Baton handover panel on a Jira issue: who handed it to whom, the three lines, and what changed since." 6 15-ask-baton.png ""Ask Baton about this issue": the Rovo agent answers from the handover and the ledger." 7 19-catch-me-up.png "Welcome back, the letter, with "Catch me up with Rovo" giving the same recap in chat." 8 20-take-back-plan.png "Take my work back shows a plan first: what returns to the owner and what is left alone." (All under D:\hackathn fire tv\codegeist-baton\docs\screens\.) |
 | Demo video URL | https://youtu.be/n6NhG0UY1AU |
-| Thumbnail | Not set (see Not covered) |
+| Thumbnail | Set 2026-11-30 to `docs/screens/live2/04-gathered.png` (gallery image 1), uploaded through the Project overview "Edit thumbnail" input; the thumbnail shows after reload |
 
 ## Additional info (judges)
 
@@ -32,7 +41,7 @@ Status: DRAFT saved. Not submitted. Manu clicks "Submit project" himself.
 | New or existing (before Oct 27, 2026) | New |
 | If it existed before... | blank (optional, not applicable) |
 | Installation link (required) | https://developer.atlassian.com/console/install/d6057963-94ba-4612-87e2-4b8c3ff3a1c5?signature=... (full install link from DEVPOST.md, 1,481 characters) |
-| Testing instructions | The "Testing instructions field" text from DEVPOST.md (lines 122-138), 4,181 characters, with the install link and the 8 steps |
+| Testing instructions | The "Testing instructions field" text from DEVPOST.md, 4,197 characters (SHA-256 of the trimmed text matches DEVPOST.md, checked 2026-11-30), with the install link and the 8 steps. Step 4 now says the form pre-fills the dates (2 and 17 days from today) |
 | App ID | d6057963-94ba-4612-87e2-4b8c3ff3a1c5 (from manifest.yml and docs/research/distribution.md) |
 | Main technology requirement | The "How it meets the main technology requirement" text from DEVPOST.md |
 | Category | Apps for Business Teams |
@@ -62,7 +71,7 @@ Status: DRAFT saved. Not submitted. Manu clicks "Submit project" himself.
 
 ## Not covered by DEVPOST.md
 
-- Thumbnail: the form has a thumbnail field, not set. DEVPOST.md says to use gallery image 1 as the cover "if Devpost asks for one"; Devpost did not mark it required.
+- Thumbnail: set 2026-11-30 to gallery image 1 (see the table). Devpost did not mark it required.
 - Privacy policy link (https://github.com/manuvamp/codegeist-baton/blob/main/PRIVACY.md): in DEVPOST.md's links list but not one of the fields in the brief, so not entered.
 - Track rationale and the Forge "what we would improve" answer: see the table above (the first is drafted, the second partly).
 - Build-time AI tools: not documented.

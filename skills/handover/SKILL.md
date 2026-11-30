@@ -12,8 +12,8 @@ Baton tracks one handover per owner: a draft (gathered work, not yet passed), th
 
 | The person asks | Call | Then |
 |---|---|---|
-| "Write the state of play for my handover", "draft my handover" | `get-handover-draft` | Write three lines per item (stands, waitingOn, next; each under 140 characters), then `save-state-of-play` with the handover id and a JSON array string of `{id, stands, waitingOn, next, riskNote?}` using the ids exactly as given |
-| "What do I need to know about PROJ-12?" | `get-issue-brief` with `issueKey` | Who handed it to whom, the three lines, changes since, the next step |
+| "Write the state of play for my handover", "draft my handover" | `get-handover-draft` | Write three lines per item (stands, waitingOn, next; each under 140 characters), then `save-state-of-play` with the handover id and a JSON array string of `{id, stands, waitingOn, next, riskNote?}` copying each id exactly from its "ID to copy exactly" line (`page:123`, never `issue:page:123`) |
+| "What do I need to know about PROJ-12?" | `get-issue-brief` with `issueKey` | Who handed it to whom, the three lines, changes since, the next step. Follow the "Viewer" line: "you" only for the owner, otherwise the owner's name |
 | "Catch me up", "what did I miss", "I'm back" | `get-recap` | Headline first, then waiting on you, decisions with quotes, came back, closed, still with the cover |
 | "What is waiting on me?" | `whats-waiting-on-me` | Each item with who is waiting and since when |
 | "What changed on the work I cover?" | `changes-since` (optional `since` date) | Group by issue key, newest last |

@@ -127,7 +127,7 @@ function modeLabel(i: WorkItem): string {
 // The page and the comments are read by the cover, so they say the same thing about the owner in the third person.
 
 /** One signal as the cover should read it. Built from the signal type and the item's facts; the original reason is the fallback. */
-export function coverReason(s: Signal, i: WorkItem, h: Handover, today: ISODate): string {
+export function coverReason(s: Signal, i: WorkItem, h: Pick<Handover, 'owner' | 'end'>, today: ISODate): string {
   const owner = firstName(h.owner);
   const dateOf = (): string | undefined => {
     if (s.at) return formatDate(s.at, today);
@@ -161,7 +161,7 @@ export function coverReason(s: Signal, i: WorkItem, h: Handover, today: ISODate)
 }
 
 /** The three state-of-play lines with the owner-addressed parts reworded for the cover. */
-export function coverStateOfPlay(i: WorkItem, h: Handover, today: ISODate): Pick<StateOfPlay, 'stands' | 'waitingOn' | 'next'> {
+export function coverStateOfPlay(i: WorkItem, h: Pick<Handover, 'owner' | 'end'>, today: ISODate): Pick<StateOfPlay, 'stands' | 'waitingOn' | 'next'> {
   const owner = firstName(h.owner);
   // The template embeds signal reasons word for word, so swap those for the cover's wording.
   const swaps = i.signals
@@ -173,7 +173,11 @@ export function coverStateOfPlay(i: WorkItem, h: Handover, today: ISODate): Pick
     let out = text;
     for (const [from, to] of swaps) out = out.split(from).join(to);
     if (q) out = out.split(`${q.by.displayName} asked you on `).join(`${q.by.displayName} asked ${owner} on `);
-    return out.replace(/ before you go\.$/, ` before ${owner} goes.`);
+    // Lines Rovo (or the owner) wrote often repeat the signal wording, so reword the owner-addressed phrases anywhere.
+    return out
+      .replace(/while you are away/gi, h.end ? 'during the handover' : `after ${owner} leaves`)
+      .replace(/after you leave/gi, `after ${owner} leaves`)
+      .replace(/before you go/gi, `before ${owner} goes`);
   };
   const { stands, waitingOn, next } = i.stateOfPlay;
   return { stands: fix(stands), waitingOn: fix(waitingOn), next: fix(next) };

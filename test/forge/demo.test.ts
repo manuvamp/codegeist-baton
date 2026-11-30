@@ -69,7 +69,8 @@ describe('loadDemoData', () => {
     const creates = only((c) => c.method === 'POST' && c.path === '/rest/api/3/issue');
     expect(creates).toHaveLength(8);
     expect(creates.every((c) => c.actor === 'user' && c.body.fields.labels[0] === DEMO_LABEL && c.body.fields.project.key === 'PROJ')).toBe(true);
-    expect(creates.every((c) => c.body.fields.assignee === undefined)).toBe(true);
+    // created with the colleague as assignee, so the project's default assignee never owns it
+    expect(creates.every((c) => ['arjun-1', 'priya-1', 'lee-1'].includes(c.body.fields.assignee?.accountId))).toBe(true);
     // due dates relative to 2026-12-20: overdue, before leave (+3 days), during a 12-day leave, none
     const due = creates.map((c) => c.body.fields.duedate);
     expect(due).toEqual(['2026-12-16', '2026-12-22', '2026-12-26', '2026-12-29', '2027-01-01', undefined, undefined, '2026-12-25']);
@@ -78,9 +79,7 @@ describe('loadDemoData', () => {
     // The previous assignee is a colleague, the final one is the user (assign calls per issue in order).
     for (const key of out.created.slice(0, 8)) {
       const assigns = only((c) => c.path === `/rest/api/3/issue/${key}/assignee`).map((c) => c.body.accountId);
-      expect(assigns).toHaveLength(2);
-      expect(['arjun-1', 'priya-1', 'lee-1']).toContain(assigns[0]);
-      expect(assigns[1]).toBe(OWNER.accountId);
+      expect(assigns).toEqual([OWNER.accountId]); // colleague on create, then the user
     }
 
     // one blocks link between two demo issues
@@ -94,6 +93,17 @@ describe('loadDemoData', () => {
 
     expect(await repo.getDemo()).toMatchObject({ projectKey: 'PROJ', pageId: '777', issueKeys: out.created.slice(0, 8) });
     expect((await repo.getDemo())!.colleagues).toHaveLength(3);
+  });
+
+  it('falls back to the two-step assignment when the project does not allow an assignee on create', async () => {
+    demoEndpoints();
+    fake.on('POST', /^\/rest\/api\/3\/issue$/, (c) => (c.body.fields.assignee ? { status: 400, body: { errors: { assignee: 'not allowed' } } } : { status: 201, body: { id: '1', key: `PROJ-${100 + fake.calls.filter((x) => x.path === '/rest/api/3/issue' && !x.body.fields.assignee).length}` } }));
+    const { handlers } = setup();
+    const out = (await handlers.loadDemoData({ projectKey: 'PROJ', spaceId: '100' }, as(OWNER))) as any;
+    expect(out.created.filter((k: string) => k.startsWith('PROJ-'))).toHaveLength(8);
+    const first = only((c) => c.path === `/rest/api/3/issue/${out.created[0]}/assignee`).map((c) => c.body.accountId);
+    expect(first).toHaveLength(2); // colleague, then the user
+    expect(first[1]).toBe(OWNER.accountId);
   });
 
   it('question comments come from the app, name the colleague and mention the user', async () => {
@@ -287,7 +297,8 @@ describe('simulateWhileAway', () => {
     expect(ledger.map((e) => `${e.issueKey} ${e.type}`).sort()).toEqual(
       ['PROJ-1 commented', 'PROJ-2 commented', 'PROJ-2 resolved', 'PROJ-3 assignee_changed', 'PROJ-3 commented'].sort(),
     );
-    expect(ledger.find((e) => e.type === 'assignee_changed')).toMatchObject({ toId: OWNER.accountId, actor: OWNER });
+    expect(ledger.find((e) => e.type === 'assignee_changed')).toMatchObject({ toId: OWNER.accountId, actor: { accountId: 'demo:cover-1', displayName: 'Priya Shah (demo)' } });
+    expect(ledger.find((e) => e.type === 'resolved')?.actor).toEqual({ accountId: 'demo:cover-1', displayName: 'Priya Shah (demo)' });
     expect(ledger.find((e) => e.issueKey === 'PROJ-1')?.mentionsOwner).toBe(true);
     expect(ledger.find((e) => e.type === 'commented' && e.issueKey === 'PROJ-2')?.excerpt).toContain('Agreed');
   });

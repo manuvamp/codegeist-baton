@@ -100,7 +100,7 @@ describe('Rovo actions', () => {
 
     const mine = await getHandoverDraft({}, { accountId: OWNER.accountId });
     expect(mine).toContain('Handover h1 (draft)');
-    expect(mine).toContain('id=issue:PROJ-1');
+    expect(mine).toContain('ID to copy exactly into save-state-of-play: issue:PROJ-1');
 
     const theirs = await getHandoverDraft({ handoverId: 'h1', accountId: OWNER.accountId }, { accountId: STRANGER.accountId });
     expect(theirs).toMatch(/^Baton could not read the handover draft: Only the person/);
@@ -150,6 +150,43 @@ describe('Rovo actions', () => {
     expect(out).toContain('Last comments (newest first):');
     expect(out).not.toContain('{"');
     expect(await getIssueBrief({ issueKey: 'not a key' }, { accountId: COVER.accountId })).toMatch(/is not a Jira issue key/);
+    setActionDeps(undefined);
+  });
+
+  it('save-state-of-play maps mangled ids to the right item and names the ones it cannot place', async () => {
+    const repo = new Repo(new MemoryStore());
+    await repo.saveHandover(draftHandover());
+    await repo.setOwnerIndex(OWNER.accountId, { draftId: 'h1', history: [] });
+    setActionDeps({ repo, clock: () => NOW });
+    const line = (id: string) => ({ id, stands: `S ${id}`, waitingOn: 'W', next: 'N' });
+    const items = JSON.stringify([line('issue:page:55'), line('PROJ-1'), line('55'), line('issue:PROJ-77')]);
+    const out = await saveStateOfPlay({ handoverId: 'h1', items }, { accountId: OWNER.accountId });
+    expect(out).toMatch(/^Saved the state of play for 3 items/);
+    expect(out).toContain('"issue:PROJ-77"'); // the unknown id, by name
+    expect(out).toContain('Valid ids: issue:PROJ-1, issue:PROJ-2, page:55');
+    const h = (await repo.getHandover('h1'))!;
+    expect(h.items.find((i) => i.id === 'page:55')!.stateOfPlay).toMatchObject({ source: 'rovo', stands: 'S 55' }); // the last of the two page lines wins
+    expect(h.items.find((i) => i.id === 'issue:PROJ-1')!.stateOfPlay).toMatchObject({ source: 'rovo', stands: 'S PROJ-1' });
+    expect(h.items.find((i) => i.id === 'issue:PROJ-2')!.stateOfPlay.source).toBe('template');
+    const draft = await getHandoverDraft({}, { accountId: OWNER.accountId });
+    expect(draft).toContain('ID to copy exactly into save-state-of-play: page:55');
+    expect(draft).toContain('never "issue:page:123"');
+    setActionDeps(undefined);
+  });
+
+  it('get-issue-brief tells the agent who is asking and words the lines about the owner for a cover', async () => {
+    const { repo, deps } = await activeRepo();
+    const h = (await repo.getHandover('h1'))!;
+    await repo.saveHandover({ ...h, items: h.items.map((i) => (i.id === 'issue:PROJ-1' ? { ...i, stateOfPlay: { ...i.stateOfPlay, stands: 'Backlog. Due Dec 8, while you are away.' } } : i)) });
+    setActionDeps(deps);
+    fake.on('POST', /^\/rest\/api\/3\/issue\/bulkfetch$/, () => ({ body: { issues: [issue('PROJ-1')] } }));
+    const asCover = await getIssueBrief({ issueKey: 'PROJ-1' }, { accountId: COVER.accountId });
+    expect(asCover).toContain('Viewer: a cover, NOT the owner. Refer to the owner by name (Manu)');
+    expect(asCover).toContain('Due Dec 8, during the handover.');
+    expect(asCover).not.toContain('while you are away');
+    const asOwner = await getIssueBrief({ issueKey: 'PROJ-1' }, { accountId: OWNER.accountId });
+    expect(asOwner).toContain('Viewer: the owner');
+    expect(asOwner).toContain('while you are away');
     setActionDeps(undefined);
   });
 

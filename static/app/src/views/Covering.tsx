@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Handover, LedgerEntry, WorkItem } from '../../../../src/core/types';
+import { coverStateOfPlay } from '../../../../src/core/render';
 import { api, openRovo, readableError, useRovo, type AppContext } from '../api';
 import { addDays, firstName, fmtDate, numWord, plural, rovoOffNote } from '../format';
 import { Avatar, Banner, BatonMark, Button, Icon, RiskChip, RovoNote, SourceMarker, StatusLozenge, Toast } from '../ui';
@@ -73,6 +74,7 @@ function CoverBlock({ h, ctx, onAsk }: { h: Handover; ctx: AppContext; onAsk?: (
       <div className="items">
         {items.map((it) => {
           const mine = (ledger ?? []).filter((e) => e.issueKey === it.key);
+          const sop = { ...it.stateOfPlay, ...coverStateOfPlay(it, h, ctx.today) }; // the cover reads it about the owner
           return (
             <article key={it.id} className={`item ${it.risk.level}`} aria-label={`${it.key ?? ''} ${it.title}`}>
               <div className="item-head">
@@ -93,9 +95,9 @@ function CoverBlock({ h, ctx, onAsk }: { h: Handover; ctx: AppContext; onAsk?: (
               </div>
               <div className="sop" style={{ marginTop: 12 }}>
                 <div className="sop-head"><span className="eyebrow">{who}'s state of play</span><SourceMarker source={it.stateOfPlay.source} /></div>
-                <span className="small muted" style={{ fontWeight: 653, paddingTop: 2 }}>Where it stands</span><span>{it.stateOfPlay.stands}</span>
-                <span className="small muted" style={{ fontWeight: 653, paddingTop: 2 }}>Waiting on</span><span>{it.stateOfPlay.waitingOn}</span>
-                <span className="small muted" style={{ fontWeight: 653, paddingTop: 2 }}>Next step</span><span>{it.stateOfPlay.next}</span>
+                <span className="small muted" style={{ fontWeight: 653, paddingTop: 2 }}>Where it stands</span><span>{sop.stands}</span>
+                <span className="small muted" style={{ fontWeight: 653, paddingTop: 2 }}>Waiting on</span><span>{sop.waitingOn}</span>
+                <span className="small muted" style={{ fontWeight: 653, paddingTop: 2 }}>Next step</span><span>{sop.next}</span>
               </div>
               <div className="since">
                 <span className="eyebrow">Since the handover</span>

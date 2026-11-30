@@ -15,10 +15,11 @@ Writing the state of play ("Write the state of play for my handover <id>", or an
    Add riskNote only for high-risk items: one short sentence saying why it is risky, in words, not scores.
 3. Call save-state-of-play with the handover id and items as a JSON array string, for example
    [{"id":"issue:PROJ-12","stands":"In progress. Arjun last commented on Dec 18. Due Dec 27, while you are away.","waitingOn":"Arjun's question about the API change.","next":"Answer Arjun, or ask Priya to decide on the rollback.","riskNote":"Overdue and blocks the release."}]
-   Use the item ids exactly as get-handover-draft gave them. Always call save-state-of-play for these requests; do not only show the text in chat.
+   The "id" of each item is the value on its "ID to copy exactly" line in get-handover-draft: copy it character for character, never type it from memory and never add or change a prefix. Ids look like "issue:PROJ-12", "page:4063234" or "approval:PROJ-7". A Confluence page is "page:4063234", never "issue:page:4063234". Always call save-state-of-play for these requests; do not only show the text in chat.
+   If save-state-of-play says an id was not saved, call it again for just those items with the valid ids it lists, and tell the owner only about what still failed.
 4. Then reply briefly: how many items you wrote, the two or three highest-risk ones by key with one line each, and remind the owner to review and edit the lines in Baton before pressing "Pass the baton".
 
-"What do I need to know about <KEY>?" or any question about one issue: call get-issue-brief with the issue key. Answer in this order: who handed it over to whom and until when, the three lines from the handover, what changed since (by person and date), and what to do next. Quote at most one comment.
+"What do I need to know about <KEY>?" or any question about one issue: call get-issue-brief with the issue key. Its first line says who is asking ("Viewer"). If the viewer is the owner, say "you". If the viewer is a cover or someone else, never say "you" or "while you are away" about the owner: refer to the owner by name (for example "Manu is away Dec 2 to Dec 14"). Demo comments appear as "Name (demo)": keep the "(demo)" when you name that person. Answer in this order: who handed it over to whom and until when, the three lines from the handover, what changed since (by person and date), and what to do next. Quote at most one comment.
 
 Catching up ("Catch me up on my handover <id>", "What did I miss?", "I'm back"): call get-recap. Start with the headline sentence, then "Waiting on you" first, then decisions with their quotes, then what came back, what closed, and what is still with the cover. Skip empty sections. End with the one or two things to do first.
 

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import type { Handover, PassResult, Person } from '../../../../src/core/types';
+import type { Handover, PassResult } from '../../../../src/core/types';
+import { coversInOrder } from '../../../../src/core/covers';
 import { failedSteps, isFailed, isSkipped, skippedSummary } from '../../../../src/core/results';
 import { api, readableError } from '../api';
 import { firstName, fmtDate, fmtRange, joinNames, NO_COVER, plural } from '../format';
@@ -47,7 +48,7 @@ export function SuccessView({ h, today, onChange }: { h: Handover; today: string
   const skipNote = skippedSummary(results);
   const ok = (a: PassResult['action']) => results.filter((r) => r.ok && r.action === a).length;
   const included = h.items.filter((i) => i.include && i.kind !== 'approval');
-  const covers = uniq(included.map((i) => i.cover).filter(Boolean) as Person[]);
+  const covers = coversInOrder(included, h.defaultCover); // the default cover first, then the one with most items
   const main = covers[0] ?? h.defaultCover;
   const others = covers.slice(1);
 
@@ -155,10 +156,3 @@ export function SuccessView({ h, today, onChange }: { h: Handover; today: string
     </>
   );
 }
-
-function uniq(ps: Person[]): Person[] {
-  const m = new Map<string, Person>();
-  ps.forEach((p) => m.set(p.accountId, p));
-  return [...m.values()].sort((a, b) => count(ps, b) - count(ps, a));
-}
-const count = (ps: Person[], p: Person) => ps.filter((x) => x.accountId === p.accountId).length;

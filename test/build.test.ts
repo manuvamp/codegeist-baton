@@ -350,7 +350,7 @@ describe('buildItems: the Acme run', () => {
   });
 
   it('suggests covers, leaving out the owner, the app account and the inactive user', () => {
-    expect(covers('issue:ACME-101')).toEqual(['Priya Shah (5)', 'Lee Wong (3)', 'Arjun Mehta (2)']);
+    expect(covers('issue:ACME-101')).toEqual(['Priya Shah (6)', 'Lee Wong (3)', 'Arjun Mehta (2)']);
     expect(covers('issue:ACME-102')).toEqual(['Arjun Mehta (4)', 'Priya Shah (2)', 'Lee Wong (2)']);
     expect(covers('issue:ACME-103')).toEqual(['Lee Wong (3)']);
     expect(covers('issue:ACME-104')).toEqual(['Priya Shah (3)', 'Lee Wong (2)']);

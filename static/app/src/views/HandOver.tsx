@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Handover, ItemPatch, Person, Reason, RiskLevel, WorkItem } from '../../../../src/core/types';
 import { api, openRovo, readableError, useRovo, type AppContext, type Space } from '../api';
+import { spaceLabel } from '../../../../src/core/projects';
 import { addDays, firstName, fmtRange, joinNames, numWord, plural, REASON_LABEL } from '../format';
 import { storageToSafeHtml } from '../storage';
 import { ALONE, Banner, BatonMark, Button, Icon, Modal, Segmented, Spinner, Toast, UserSearch } from '../ui';
@@ -395,7 +396,7 @@ function PassModal({ h, spaces, spacesFailed, onClose, onPassed }: { h: Handover
       <ul className="plan">
         <li>
           <span className="ic"><Icon.doc /></span>
-          <span style={{ flex: 1 }}>{noConfluence ? 'Skipped: Confluence is not available' : <>Create 1 Confluence page in {space ? <b>{space.name}</b> : 'your space'}</>}</span>
+          <span style={{ flex: 1 }}>{noConfluence ? 'Skipped: Confluence is not available' : <>Create 1 Confluence page in {space ? <b>{spaceLabel(space)}</b> : 'your space'}</>}</span>
         </li>
         {plan.map((p, i) => (
           <li key={i}><span className="ic">{p.icon}</span><span style={{ flex: 1 }}>{p.text}</span></li>
@@ -407,7 +408,7 @@ function PassModal({ h, spaces, spacesFailed, onClose, onPassed }: { h: Handover
         {spaces ? (
           <select id="space" className="select" value={spaceId ?? ''} onChange={(e) => setSpaceId(e.target.value)} disabled={busy}>
             {spaces.length === 0 && <option value="">No space you can create pages in</option>}
-            {spaces.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.key})</option>)}
+            {spaces.map((s) => <option key={s.id} value={s.id}>{spaceLabel(s)}</option>)}
           </select>
         ) : (
           <div className="muted"><Spinner /> Loading spaces…</div>

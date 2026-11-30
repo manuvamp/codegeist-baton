@@ -2,7 +2,8 @@
 import { excerpt } from './adf';
 import { isRestrictedComment } from './ledger';
 import { suggestIssueCovers, suggestPageCovers } from './cover';
-import type { JiraChangeItem, JiraHistory, JiraIssue, RawPage } from './raw';
+import { mentionTexts, ownerNameVariants, viewComment } from './demo';
+import type { JiraChangeItem, JiraComment, JiraHistory, JiraIssue, RawPage } from './raw';
 import {
   blockLinks,
   commentText,
@@ -82,7 +83,16 @@ export function issueFacts(issue: JiraIssue, ownerId: string, today?: ISODate): 
   // Last activity: the newest of the latest comment and the latest changelog entry (a comment wins a tie).
   const latestComment = comments[comments.length - 1];
   const latestHistory = [...(issue.changelog?.histories ?? [])].sort((a, b) => toMs(b.created) - toMs(a.created))[0];
-  const commentActivity = latestComment && toPerson(latestComment.author);
+  const ownerNames = ownerNameVariants(users.get(ownerId));
+  // A Baton demo comment is posted by the app for a colleague: show that colleague, marked (demo), not "Baton".
+  const asReader = (c: JiraComment): { by: Person; text: string } | undefined => {
+    const by = toPerson(c.author);
+    if (!by) return undefined;
+    const text = commentText(c.body, users);
+    const view = viewComment(c.author, text, [...ownerNames, ...mentionTexts(c.body, ownerId)]);
+    return { by: view.demo ? { ...by, displayName: view.name } : by, text: view.text };
+  };
+  const commentActivity = latestComment && asReader(latestComment)?.by;
   const someone: Person = { accountId: 'unknown', displayName: 'Someone' };
   if (latestComment && commentActivity && (!latestHistory || toMs(latestComment.created) >= toMs(latestHistory.created))) {
     facts.lastActivity = { by: commentActivity, at: latestComment.created, what: 'commented' };
@@ -101,8 +111,8 @@ export function issueFacts(issue: JiraIssue, ownerId: string, today?: ISODate): 
 
   const recent = comments.filter((c) => !isRestrictedComment(c)).reverse().slice(0, 5);
   const mapped = recent.flatMap((c) => {
-    const by = toPerson(c.author);
-    return by ? [{ by, at: c.created, excerpt: excerpt(commentText(c.body, users), 300) }] : [];
+    const r = asReader(c);
+    return r ? [{ by: r.by, at: c.created, excerpt: excerpt(r.text, 300) }] : [];
   });
   if (mapped.length > 0) facts.recentComments = mapped;
 

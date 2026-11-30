@@ -1,5 +1,6 @@
 // Ledger: what happened to handed-over issues while the owner was away. Pure.
 import { adfMentions, adfToText, excerpt } from './adf';
+import { DEMO_ID_PREFIX, demoLabel, demoWho, mentionTexts, ownerNameVariants, parseDemoComment } from './demo';
 import type { JiraChangeItem, JiraEvent, JiraIssue, JiraUser } from './raw';
 import type { Handover, LedgerEntry, LedgerType, Person } from './types';
 
@@ -101,18 +102,49 @@ function mapChangeItems(items: JiraChangeItem[], ctx: MapCtx): LedgerEntry[] {
   return out;
 }
 
-const DEMO_ON_BEHALF = /^Demo: \(on behalf of ([^)]{1,100})\)/;
-
 /**
  * Baton's demo comments are posted by the app "on behalf of" a seeded colleague. Name that colleague,
  * marked "(demo)", so the recap reads "Ryan Lee (demo) asked you" instead of "Baton asked you".
  * The accountId stays the app's, so de-duplication against other copies still works.
  */
 export function demoActor(actor: Person | undefined, text: string | undefined): Person | undefined {
-  const m = text ? DEMO_ON_BEHALF.exec(text.trim()) : null;
-  if (!m || !actor) return actor;
-  const who = m[1].trim();
-  return { ...actor, displayName: `${who.charAt(0).toUpperCase()}${who.slice(1)} (demo)` };
+  const who = demoWho(text?.trim());
+  if (!who || !actor) return actor;
+  return { ...actor, displayName: demoLabel(who) };
+}
+
+/**
+ * The actor and the excerpt of a comment as people should read them: a demo comment loses its
+ * "Demo: (on behalf of X)" prefix and the leading "@Owner", and is credited to "X (demo)".
+ */
+export function readComment(actor: Person | undefined, text: string, owner: Person, body?: Parameters<typeof mentionTexts>[0]): { actor?: Person; text: string } {
+  const demo = parseDemoComment(text, ownerNameVariants(owner, body ? mentionTexts(body, owner.accountId) : []));
+  if (!demo) return { actor, text };
+  return { actor: actor ? { ...actor, displayName: demoLabel(demo.who) } : actor, text: demo.body };
+}
+
+/** `readComment` over stored entries (older ones kept the "Demo: (on behalf of X)" prefix in their excerpt). */
+export function tidyEntries(entries: LedgerEntry[], owner: Person): LedgerEntry[] {
+  return entries.map((e) => {
+    if (e.type !== 'commented' || !e.excerpt) return e;
+    const r = readComment(e.actor, e.excerpt, owner);
+    return r.text === e.excerpt && r.actor === e.actor ? e : { ...e, excerpt: r.text, ...(r.actor ? { actor: r.actor } : {}) };
+  });
+}
+
+/**
+ * The simulation makes its changes as the owner (a cover's change cannot be made by the app), so Jira's
+ * history names the owner. Where a simulated ledger entry (same issue and type within 2 minutes) credits a
+ * demo cover, the recap uses that actor instead: the owner did not do it while away, the demo cover did.
+ */
+export function preferDemoActors(entries: LedgerEntry[], ledger: LedgerEntry[], ownerId: string): LedgerEntry[] {
+  const demos = ledger.filter((l) => l.actor?.accountId.startsWith(DEMO_ID_PREFIX));
+  if (!demos.length) return entries;
+  return entries.map((e) => {
+    if (e.actor?.accountId !== ownerId) return e;
+    const match = demos.find((d) => d.issueKey === e.issueKey && d.type === e.type && Math.abs(Date.parse(d.at) - Date.parse(e.at)) <= 120_000);
+    return match?.actor ? { ...e, actor: match.actor } : e;
+  });
 }
 
 /**
@@ -126,14 +158,14 @@ export function isRestrictedComment(c: { visibility?: { type: string; value: str
 function commentEntry(
   ctx: MapCtx,
   body: Parameters<typeof adfToText>[0],
-  ownerId: string,
+  owner: Person,
   restricted = false,
 ): LedgerEntry {
   if (restricted) return base(ctx, 'commented'); // that someone commented, never what they wrote
-  const text = adfToText(body);
-  const e = base({ ...ctx, actor: demoActor(ctx.actor, text) }, 'commented');
-  if (text) e.excerpt = excerpt(text, 300);
-  e.mentionsOwner = adfMentions(body).includes(ownerId);
+  const read = readComment(ctx.actor, adfToText(body), owner, body);
+  const e = base({ ...ctx, actor: read.actor }, 'commented');
+  if (read.text) e.excerpt = excerpt(read.text, 300);
+  e.mentionsOwner = adfMentions(body).includes(owner.accountId);
   return e;
 }
 
@@ -163,7 +195,7 @@ export function eventToEntries(event: JiraEvent, handover: Handover): LedgerEntr
     // Product events carry only the comment author's accountId (no displayName): name them from the handover.
     const ca = event.comment.author;
     const author = ca?.accountId ? resolvePerson(ca.accountId, ca.displayName, people) : actor;
-    out.push(commentEntry({ ...ctx, actor: author, at: event.comment.created ?? at }, event.comment.body, handover.owner.accountId, isRestrictedComment(event.comment)));
+    out.push(commentEntry({ ...ctx, actor: author, at: event.comment.created ?? at }, event.comment.body, handover.owner, isRestrictedComment(event.comment)));
     return out;
   }
 
@@ -212,7 +244,7 @@ export function historyToEntries(issue: JiraIssue, handover: Handover): LedgerEn
       commentEntry(
         { handoverId: handover.id, issueKey: issue.key, at: c.created, actor: userToPerson(c.author) },
         c.body,
-        handover.owner.accountId,
+        handover.owner,
         isRestrictedComment(c),
       ),
     );

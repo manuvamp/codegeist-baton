@@ -1,7 +1,8 @@
 // "While you were out": the recap the owner reads when they are back. Pure.
 import { adfMentions, adfToText, excerpt } from './adf';
 import { findDecision } from './decision';
-import { dedupeEntries, historyToEntries, userToPerson } from './ledger';
+import { isDemoPerson } from './demo';
+import { dedupeEntries, historyToEntries, preferDemoActors, readComment, tidyEntries, userToPerson } from './ledger';
 import type { JiraIssue } from './raw';
 import { firstName, formatDate, formatRange } from './render';
 import { assignSucceeded } from './takeback';
@@ -20,7 +21,8 @@ export interface RecapInput {
 }
 
 const ts = (iso?: string): number => (iso ? Date.parse(iso) : NaN);
-const name = (p?: Person): string => firstName(p);
+/** A first name; a demo actor keeps its whole name so the line ends with "(demo)": "Ryan Lee (demo) closed it". */
+const name = (p?: Person): string => (isDemoPerson(p) && p?.displayName ? p.displayName : firstName(p));
 const isDone = (i?: JiraIssue): boolean => i?.fields.status?.statusCategory?.key === 'done';
 const issueUrl = (siteUrl: string, key: string): string => `${siteUrl.replace(/\/+$/, '')}/browse/${key}`;
 
@@ -87,13 +89,15 @@ function unansweredMention(comments: LedgerEntry[], ownerId: string): LedgerEntr
 }
 
 /** Same check on a raw issue's comments (for issues outside the handover). */
-function unansweredOnIssue(issue: JiraIssue, ownerId: string, sinceMs: number): { by?: Person; at: string; text: string } | undefined {
+function unansweredOnIssue(issue: JiraIssue, owner: Person, sinceMs: number): { by?: Person; at: string; text: string } | undefined {
+  const ownerId = owner.accountId;
   const comments = [...(issue.fields.comment?.comments ?? [])].sort((a, b) => ts(a.created) - ts(b.created));
   let pending: { by?: Person; at: string; text: string } | undefined;
   for (const c of comments) {
     if (c.author?.accountId === ownerId) pending = undefined;
     else if (adfMentions(c.body).includes(ownerId) && ts(c.created) > sinceMs) {
-      pending = { by: userToPerson(c.author), at: c.created, text: adfToText(c.body) };
+      const read = c.author?.accountType === 'app' ? readComment(userToPerson(c.author), adfToText(c.body), owner, c.body) : undefined;
+      pending = { by: read ? read.actor : userToPerson(c.author), at: c.created, text: read ? read.text : adfToText(c.body) };
     }
   }
   return pending;
@@ -141,10 +145,11 @@ export function buildRecap(input: RecapInput): Recap {
   const currentByKey = new Map(input.current.map((i) => [i.key, i]));
   const hForHistory: Handover = { ...h, passedAt };
   const entriesByKey = new Map<string, LedgerEntry[]>();
-  const all = dedupeEntries([
-    ...input.ledger.filter((e) => e.handoverId === h.id || !e.handoverId),
-    ...input.current.flatMap((i) => historyToEntries(i, hForHistory)),
-  ])
+  const own = input.ledger.filter((e) => e.handoverId === h.id || !e.handoverId);
+  // Jira's history names the owner for the demo simulation's closes and hand-backs (it ran as the owner):
+  // where the ledger recorded the demo cover for the same change, that cover is the actor.
+  const fromHistory = preferDemoActors(input.current.flatMap((i) => historyToEntries(i, hForHistory)), own, ownerId);
+  const all = dedupeEntries(tidyEntries([...own, ...fromHistory], owner))
     .filter((e) => ts(e.at) >= sinceMs)
     .filter((e) => !isPassEcho(e, h, sinceMs));
   for (const e of all) {
@@ -257,7 +262,7 @@ export function buildRecap(input: RecapInput): Recap {
   const extraWaiting = new Map<string, Ranked>();
   for (const issue of input.mentionedUnanswered) {
     if (seenKeys.has(issue.key) || isDone(issue)) continue;
-    const ask = unansweredOnIssue(issue, ownerId, sinceMs);
+    const ask = unansweredOnIssue(issue, owner, sinceMs);
     if (!ask) continue;
     extraWaiting.set(issue.key, {
       rank: 1,

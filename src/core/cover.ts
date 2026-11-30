@@ -1,4 +1,6 @@
 // Cover suggestion. Pure. See docs/DESIGN.md "Cover suggestion".
+import { adfToText } from './adf';
+import { demoWho } from './demo';
 import type { JiraIssue, JiraUser, RawPage } from './raw';
 import { fmtDate, issueUsers, sortedComments, toMs, toPerson } from './signals';
 import type { GatherContext } from './signals';
@@ -6,6 +8,7 @@ import type { CoverCandidate, ISODate, IssueMode, PageMode, Person, WorkItem } f
 
 class Board {
   private map = new Map<string, CoverCandidate>();
+  private at = new Map<string, number>();
   constructor(
     private ctx: GatherContext,
     private users: Map<string, JiraUser>,
@@ -20,7 +23,8 @@ class Board {
     return u.active !== false;
   }
 
-  add(person: Person | undefined, points: number, reason: string): void {
+  /** `at` (ms) is when the evidence happened: equal scores rank the most recent first, then the order added. */
+  add(person: Person | undefined, points: number, reason: string, at = 0): void {
     if (!person || !this.eligible(person.accountId)) return;
     const known = this.users.get(person.accountId);
     const p = known ? (toPerson(known) ?? person) : person;
@@ -28,43 +32,80 @@ class Board {
     if (existing) {
       existing.score += points;
       existing.reasons.push(reason);
+      this.at.set(person.accountId, Math.max(this.at.get(person.accountId) ?? 0, at));
     } else {
       this.map.set(person.accountId, { person: p, score: points, reasons: [reason] });
+      this.at.set(person.accountId, at);
     }
   }
 
   top(n = 3): CoverCandidate[] {
-    // Array.prototype.sort is stable: ties keep the order the sources were added in.
-    return [...this.map.values()].sort((a, b) => b.score - a.score).slice(0, n);
+    // Array.prototype.sort is stable: after score and recency, ties keep the order the sources were added in.
+    const when = (c: CoverCandidate): number => this.at.get(c.person.accountId) ?? 0;
+    return [...this.map.values()].sort((a, b) => b.score - a.score || when(b) - when(a)).slice(0, n);
   }
 }
+
+const sameName = (a: string | undefined, b: string | undefined): boolean => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** Points for the assignee right before the owner, and for each one before that. */
+const POINTS_PREVIOUS = 4;
+const POINTS_EARLIER = 1;
 
 export function suggestIssueCovers(issue: JiraIssue, ctx: GatherContext): CoverCandidate[] {
   const users = issueUsers(issue);
   const board = new Board(ctx, users);
+  const ownerId = ctx.owner.accountId;
+  const ownerName = ctx.owner.displayName;
 
-  // Previous assignees, from the changelog (+3, once per person, dated by the last time they lost it).
+  // Previous assignees from the changelog, weighted by recency: the assignee right before the owner got it
+  // (+4) is the one who knows the work; the project's default assignee or anyone earlier counts +1 each.
+  // Each person is dated by the last time they lost the issue.
   const left = new Map<string, { name: string; at: ISODate }>();
+  const known = new Map<string, Person>(); // names for resolving a demo comment's "on behalf of"
+  let immediate: string | undefined;
+  let lastLoser: string | undefined;
   const histories = [...(issue.changelog?.histories ?? [])].sort((a, b) => toMs(a.created) - toMs(b.created));
   for (const h of histories) {
     for (const item of h.items) {
-      if (item.field.toLowerCase() !== 'assignee' || !item.from) continue;
+      if (item.field.toLowerCase() !== 'assignee') continue;
+      const toName = typeof item.toString === 'string' ? item.toString : undefined; // (`toString` is also an Object method)
+      if (item.to && toName) known.set(item.to, { accountId: item.to, displayName: toName });
+      if (item.from && item.fromString) known.set(item.from, { accountId: item.from, displayName: item.fromString });
+      if (!item.from) continue;
       left.set(item.from, { name: item.fromString ?? users.get(item.from)?.displayName ?? 'A previous assignee', at: h.created });
+      if (item.from !== ownerId) lastLoser = item.from;
+      const toOwner = item.to ? item.to === ownerId : sameName(toName, ownerName);
+      if (toOwner && item.from !== ownerId) immediate = item.from;
     }
   }
+  // The owner was never assigned through the changelog (a changelog trimmed or reassigned later): the latest loser stands in.
+  immediate ??= lastLoser;
   for (const [id, info] of left) {
-    board.add({ accountId: id, displayName: info.name }, 3, `Was assignee until ${fmtDate(info.at, ctx.today)}`);
+    const first = id === immediate;
+    board.add({ accountId: id, displayName: info.name }, first ? POINTS_PREVIOUS : POINTS_EARLIER, `Was assignee until ${fmtDate(info.at, ctx.today)}`, toMs(info.at));
   }
 
-  // Comment authors (+2 per comment, cap +6).
-  const counts = new Map<string, { user: JiraUser; n: number }>();
+  // Comment authors (+2 per comment, cap +6). Baton's demo comments are posted by the app "on behalf of" a
+  // colleague: credit that colleague when they can be found among the people on the issue or the demo's colleagues.
+  const resolvable: Person[] = [...users.values()].filter((u) => u.accountType === undefined || u.accountType === 'atlassian').flatMap((u) => toPerson(u) ?? []);
+  resolvable.push(...known.values(), ...(ctx.demoColleagues ?? []));
+  const counts = new Map<string, { person: Person | undefined; n: number; at: number }>();
   for (const c of sortedComments(issue)) {
-    const e = counts.get(c.author.accountId);
-    if (e) e.n += 1;
-    else counts.set(c.author.accountId, { user: c.author, n: 1 });
+    let person = toPerson(c.author);
+    if (c.author.accountType === 'app') {
+      const who = demoWho(adfToText(c.body));
+      person = who ? resolvable.find((r) => sameName(r.displayName, who)) : undefined; // otherwise skip it
+    }
+    if (!person) continue;
+    const e = counts.get(person.accountId);
+    if (e) {
+      e.n += 1;
+      e.at = Math.max(e.at, toMs(c.created));
+    } else counts.set(person.accountId, { person, n: 1, at: toMs(c.created) });
   }
-  for (const { user, n } of counts.values()) {
-    board.add(toPerson(user), Math.min(2 * n, 6), n === 1 ? 'Commented once' : `Commented ${n} times`);
+  for (const { person, n, at } of counts.values()) {
+    board.add(person, Math.min(2 * n, 6), n === 1 ? 'Commented once' : `Commented ${n} times`, at);
   }
 
   board.add(toPerson(issue.fields.reporter), 1, 'Reported it');

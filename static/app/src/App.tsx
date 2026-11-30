@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Handover } from '../../../src/core/types';
 import { api, getPlacement, IS_MOCK, MOCK_PARAMS, readableError, type AppContext, type Placement } from './api';
+import { DemoProjectProvider } from './demoProject';
 import { Banner, BatonMark, Button, Spinner } from './ui';
 import { CoveringTab } from './views/Covering';
 import { DemoPanel } from './views/DemoData';
@@ -20,7 +21,7 @@ export function App() {
   useEffect(() => { void getPlacement().then(setPlacement); }, []);
   if (!placement) return null;
   if (placement.view === 'panel') return <IssuePanel issueKey={placement.issueKey} />;
-  return <GlobalPage />;
+  return <DemoProjectProvider><GlobalPage /></DemoProjectProvider>;
 }
 
 function GlobalPage() {

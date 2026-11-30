@@ -4,7 +4,9 @@
 import type { Handover, IssueBrief, ItemPatch, LedgerEntry, PassResult, Person, Reason, Recap, TakeBackPlan, WorkItem } from '../core/types';
 import type { JiraIssue } from '../core/raw';
 import { adfMentions, adfToText, doc, excerpt, mention, p, t, type AdfDoc } from '../core/adf';
-import { dedupeEntries, demoActor, userToPerson } from '../core/ledger';
+import { dedupeEntries, readComment, tidyEntries, userToPerson } from '../core/ledger';
+import { demoPerson } from '../core/demo';
+import { findItemById } from '../core/ids';
 import { Repo, type DemoState } from '../core/repo';
 import { buildRecap } from '../core/recap';
 import { planTakeBack } from '../core/takeback';
@@ -179,7 +181,8 @@ export async function gatherHandover(deps: Deps, caller: Caller, payload: Gather
   const now = deps.clock();
   const siteUrl = await siteUrlFor(caller);
 
-  const { items, sourceStatus } = await gatherWork({ owner: me, start, end, today: todayUTC(now), now: iso(now), siteUrl, defaultCover });
+  const demoColleagues = (await soft(deps.repo.getDemo(), undefined))?.colleagues;
+  const { items, sourceStatus } = await gatherWork({ owner: me, start, end, today: todayUTC(now), now: iso(now), siteUrl, defaultCover, demoColleagues });
 
   const idx = await deps.repo.getOwnerIndex(me.accountId);
   if (idx.draftId) {
@@ -252,15 +255,27 @@ export function applyRovoLines(
   h: Handover,
   lines: { id: string; stands: string; waitingOn: string; next: string; riskNote?: string }[],
   now: string,
-): { handover: Handover; saved: number; skipped: string[] } {
-  const byId = new Map(h.items.map((i) => [i.id, i]));
+): { handover: Handover; saved: number; skipped: string[]; unknown: string[]; edited: string[] } {
   const skipped: string[] = [];
+  const unknown: string[] = [];
+  const edited: string[] = [];
   let saved = 0;
   const updates = new Map<string, WorkItem>();
   for (const l of lines) {
-    const item = byId.get(l?.id);
-    if (!item || item.stateOfPlay.source === 'edited' || !l.stands || !l.waitingOn || !l.next) {
+    // The agent often mangles ids ("issue:page:123", "MSD-22", "123"): findItemById maps them to the real item.
+    const item = findItemById(h.items, l?.id);
+    if (!item) {
+      unknown.push(String(l?.id ?? '?'));
       skipped.push(String(l?.id ?? '?'));
+      continue;
+    }
+    if (item.stateOfPlay.source === 'edited') {
+      edited.push(item.id);
+      skipped.push(item.id);
+      continue;
+    }
+    if (!l.stands || !l.waitingOn || !l.next) {
+      skipped.push(item.id);
       continue;
     }
     updates.set(item.id, {
@@ -276,7 +291,7 @@ export function applyRovoLines(
     });
     saved++;
   }
-  return { handover: { ...h, items: h.items.map((i) => updates.get(i.id) ?? i) }, saved, skipped };
+  return { handover: { ...h, items: h.items.map((i) => updates.get(i.id) ?? i) }, saved, skipped, unknown, edited };
 }
 
 // ------------------------------------------------------------------ act 1: pass the baton
@@ -465,7 +480,7 @@ export async function takeBackPlanFor(h: Handover): Promise<TakeBackPlan> {
 export async function ledgerFor(deps: Deps, h: Handover, caller: Caller) {
   const scoped = scopeFor(h, caller.accountId);
   if (!scoped) return [];
-  const all = dedupeEntries(await deps.repo.readLedger(h.id));
+  const all = tidyEntries(dedupeEntries(await deps.repo.readLedger(h.id)), h.owner);
   if (isOwner(h, caller.accountId)) return all;
   const keys = new Set(scoped.items.filter((i) => i.key).map((i) => i.key!));
   return all.filter((e) => keys.has(e.issueKey));
@@ -548,12 +563,14 @@ export async function issueBriefFor(deps: Deps, issueKey: unknown, caller: Calle
     const visible = await soft(jira.getIssues('user', [key], { fields: ['summary'], changelog: false }), [] as JiraIssue[]);
     if (!visible.some((i) => i.key === key)) return null;
   }
-  const ledger = dedupeEntries((await deps.repo.readLedger(h.id)).filter((e) => e.issueKey === key));
+  const ledger = tidyEntries(dedupeEntries((await deps.repo.readLedger(h.id)).filter((e) => e.issueKey === key)), h.owner);
+  const viewer: IssueBrief['viewer'] = isOwner(h, caller.accountId) ? 'owner' : trusted ? 'cover' : 'other';
   return {
     handover: { id: h.id, owner: h.owner, start: h.start, end: h.end, status: h.status, passedAt: h.passedAt, page: h.page },
     item,
     ledger,
     today: todayUTC(deps.clock()),
+    viewer,
   };
 }
 
@@ -644,25 +661,31 @@ export async function loadDemoData(
       labels: [DEMO_LABEL],
       ...(spec.due !== undefined ? { duedate: addDays(today, spec.due) } : {}),
     };
+    // Created with the colleague as assignee when the API allows it, so the project's default assignee never
+    // owns the issue (and never shows up in the changelog as a "previous assignee"). A 400 falls back step by step:
+    // without the assignee (the two-step flow below), then without priority and due date.
+    const colleague = colleagueFor(i);
+    const attempts: { body: Record<string, unknown>; withColleague: boolean }[] = [];
+    if (colleague) attempts.push({ body: { ...fields, priority: { name: spec.priority }, assignee: { accountId: colleague.accountId } }, withColleague: true });
+    attempts.push({ body: { ...fields, priority: { name: spec.priority } }, withColleague: false });
+    const basic = { ...fields };
+    delete basic.duedate;
+    attempts.push({ body: basic, withColleague: false });
+
     let issue: { key: string } | undefined;
-    try {
-      issue = await jira.createIssue('user', { ...fields, priority: { name: spec.priority } });
-    } catch (e) {
-      if (isAuthError(e)) throw e;
-      if (e instanceof RestError && e.status === 400) {
-        // The project may not allow priority or due date on create: retry with the basics.
-        const basic = { ...fields };
-        delete basic.duedate;
-        try {
-          issue = await jira.createIssue('user', basic);
-        } catch (e2) {
-          if (isAuthError(e2)) throw e2;
-          if (!created.length) throw new Error(`Baton could not create demo issues in ${projectKey}: ${errMsg(e2)}`);
-          steps.push({ step: `Create issue ${i + 1}`, ok: false, error: errMsg(e2) });
-        }
-      } else if (!created.length) {
-        throw new Error(`Baton could not create demo issues in ${projectKey}: ${errMsg(e)}`);
-      } else steps.push({ step: `Create issue ${i + 1}`, ok: false, error: errMsg(e) });
+    let colleagueOnCreate = false;
+    for (let a = 0; a < attempts.length; a++) {
+      try {
+        issue = await jira.createIssue('user', attempts[a]!.body);
+        colleagueOnCreate = attempts[a]!.withColleague;
+        break;
+      } catch (e) {
+        if (isAuthError(e)) throw e;
+        if (e instanceof RestError && e.status === 400 && a < attempts.length - 1) continue; // the project may not allow it: retry with less
+        if (!created.length) throw new Error(`Baton could not create demo issues in ${projectKey}: ${errMsg(e)}`);
+        steps.push({ step: `Create issue ${i + 1}`, ok: false, error: errMsg(e) });
+        break;
+      }
     }
     keys.push(issue?.key);
     if (!issue) continue;
@@ -672,9 +695,8 @@ export async function loadDemoData(
     await deps.repo.setDemo({ ...state });
     steps.push({ step: `Create issue ${i + 1}`, ok: true, key });
 
-    // First a colleague owns it, then it moves to the user: the changelog gets a real previous assignee.
-    const colleague = colleagueFor(i);
-    if (colleague) await runStep(steps, `Assign to ${colleague.displayName}`, key, () => jira.assignIssue('user', key, colleague.accountId));
+    // The colleague owns it first, then it moves to the user: the changelog gets a real previous assignee.
+    if (colleague && !colleagueOnCreate) await runStep(steps, `Assign to ${colleague.displayName}`, key, () => jira.assignIssue('user', key, colleague.accountId));
     await runStep(steps, 'Assign to you', key, () => jira.assignIssue('user', key, me.accountId));
   }
 
@@ -789,14 +811,15 @@ export async function simulateWhileAway(
   const comment = async (step: string, key: string, body: AdfDoc): Promise<void> => {
     await runStep(steps, step, key, async () => {
       const res = await jira.addComment('app', key, body);
-      const text = adfToText(body);
+      // Recorded the way readers see it: "Ryan Lee (demo)" and the text without "Demo: (on behalf of ...)" and "@Owner".
+      const read = readComment(userToPerson(res?.author), adfToText(body), h.owner, body);
       recorded.push({
         handoverId: h.id,
         issueKey: key,
         type: 'commented',
         at: res?.created ? new Date(res.created).toISOString() : iso(deps.clock()),
-        ...(userToPerson(res?.author) ? { actor: demoActor(userToPerson(res?.author), text) } : {}),
-        ...(text ? { excerpt: excerpt(text, 300) } : {}),
+        ...(read.actor ? { actor: read.actor } : {}),
+        ...(read.text ? { excerpt: excerpt(read.text, 300) } : {}),
         mentionsOwner: adfMentions(body).includes(ownerId),
       });
     });
@@ -815,7 +838,8 @@ export async function simulateWhileAway(
     if (!done) throw new Error(`${decided.key} has no way to Done from its current status.`);
     await jira.transitionIssue('user', decided.key!, done.id);
     const from = fresh.get(decided.key!)?.fields.status?.name;
-    recorded.push({ handoverId: h.id, issueKey: decided.key!, type: 'resolved', at: iso(deps.clock()), actor: h.owner, ...(from ? { from } : {}), to: done.to?.name ?? done.name });
+    // The move runs as the owner (Jira's history will say so), but it stands for the cover's work: credit the cover, marked (demo).
+    recorded.push({ handoverId: h.id, issueKey: decided.key!, type: 'resolved', at: iso(deps.clock()), actor: demoPerson(decided.cover ?? demo?.colleagues?.[0]), ...(from ? { from } : {}), to: done.to?.name ?? done.name });
   });
 
   // One issue comes back from the cover to the owner.
@@ -823,7 +847,7 @@ export async function simulateWhileAway(
     await runStep(steps, 'Reassign back to you', back.key, async () => {
       await jira.assignIssue('user', back.key!, ownerId);
       const fromName = fresh.get(back.key!)?.fields.assignee?.displayName ?? back.cover?.displayName;
-      recorded.push({ handoverId: h.id, issueKey: back.key!, type: 'assignee_changed', at: iso(deps.clock()), actor: h.owner, ...(fromName ? { from: fromName } : {}), to: h.owner.displayName, toId: ownerId });
+      recorded.push({ handoverId: h.id, issueKey: back.key!, type: 'assignee_changed', at: iso(deps.clock()), actor: demoPerson(back.cover ?? demo?.colleagues?.[0]), ...(fromName ? { from: fromName } : {}), to: h.owner.displayName, toId: ownerId });
     });
   } else steps.push({ step: 'Reassign back to you', ok: false, skipped: true, error: 'Skipped: nothing was assigned to a cover.' });
 

@@ -5,7 +5,8 @@
 import type { Handover, LedgerEntry, Recap, RecapLine, WorkItem } from '../core/types';
 import type { JiraIssue } from '../core/raw';
 import { adfToText, excerpt } from '../core/adf';
-import { firstName, formatDate, formatRange } from '../core/render';
+import { coverStateOfPlay, firstName, formatDate, formatRange } from '../core/render';
+import { mentionTexts, ownerNameVariants, viewComment } from '../core/demo';
 import { describeEntry } from '../core/recap';
 import { isWaitingOnOwner } from '../core/signals';
 import { isAuthError, todayUTC } from './http';
@@ -87,7 +88,8 @@ function itemBlock(item: WorkItem, n: number, today: string): string {
   const comments = (f.recentComments ?? []).slice(0, 3).map((c) => `${c.by.displayName} (${formatDate(c.at, today)}): "${short(c.excerpt, 140)}"`);
   const s = item.stateOfPlay;
   const lines = [
-    `${n}. id=${item.id} | ${item.key ? item.key + ' ' : ''}${short(item.title, 120)} | ${item.kind} | risk ${item.risk.level} (${item.risk.score})`,
+    `${n}. ${item.key ? item.key + ' ' : ''}${short(item.title, 120)} | ${item.kind} | risk ${item.risk.level} (${item.risk.score})`,
+    `   ID to copy exactly into save-state-of-play: ${item.id}`,
     `   Signals: ${item.signals.map((x) => x.reason).join('; ') || 'none'}`,
     `   Facts: ${facts.join('; ') || 'none'}`,
   ];
@@ -130,7 +132,7 @@ export const getHandoverDraft = action('read the handover draft', async (payload
     `Handover ${h.id} (${h.status}) for ${h.owner.displayName}: ${period(h, today)}.`,
     h.defaultCover ? `Default cover: ${h.defaultCover.displayName}.` : 'No default cover chosen.',
     h.note ? `Owner's note: ${short(h.note, 300)}` : '',
-    `Items (${items.length}, highest risk first). Use each id exactly when saving lines:`,
+    `Items (${items.length}, highest risk first). Each item has an "ID to copy exactly" line. When you call save-state-of-play, put that id, character for character, in "id" (for example "${items[0]?.id ?? 'issue:PROJ-1'}"). Do not add, drop or change a prefix: a Confluence page id looks like "page:123", never "issue:page:123".`,
   ].filter(Boolean);
   return [...head, ...items.map((it, i) => itemBlock(it, i + 1, today))].join('\n');
 });
@@ -153,11 +155,17 @@ export const saveStateOfPlay = action('save the state of play', async (payload, 
     const o = (x ?? {}) as Record<string, unknown>;
     return { id: String(o.id ?? ''), stands: String(o.stands ?? ''), waitingOn: String(o.waitingOn ?? ''), next: String(o.next ?? ''), riskNote: o.riskNote ? String(o.riskNote) : undefined };
   });
-  const { handover, saved, skipped } = applyRovoLines(h, lines, deps.clock().toISOString());
+  const { handover, saved, skipped, unknown, edited } = applyRovoLines(h, lines, deps.clock().toISOString());
   await deps.repo.saveHandover(handover);
-  return `Saved the state of play for ${saved} item${saved === 1 ? '' : 's'} in handover ${h.id}.${
-    skipped.length ? ` Skipped ${skipped.length} (unknown id, missing line, or already edited by the owner): ${skipped.slice(0, 10).join(', ')}.` : ''
-  } The owner can review and edit them in Baton before passing the baton.`;
+  const notes: string[] = [];
+  if (unknown.length) {
+    const valid = h.items.filter((i) => i.include).slice(0, 60).map((i) => i.id).join(', ');
+    notes.push(`Not saved, id not in this handover: ${unknown.slice(0, 10).map((x) => `"${x}"`).join(', ')}. Use an id exactly as get-handover-draft shows it. Valid ids: ${valid}.`);
+  }
+  if (edited.length) notes.push(`Not saved, already edited by the owner: ${edited.slice(0, 10).join(', ')}.`);
+  const missing = skipped.length - unknown.length - edited.length;
+  if (missing > 0) notes.push(`Not saved, a line (stands, waitingOn or next) was empty: ${missing} item${missing === 1 ? '' : 's'}.`);
+  return `Saved the state of play for ${saved} item${saved === 1 ? '' : 's'} in handover ${h.id}.${notes.length ? ' ' + notes.join(' ') : ''} The owner can review and edit them in Baton before passing the baton.`;
 });
 
 export const getHandoverSummary = action('read your handovers', async (_payload, caller, deps) => {
@@ -253,8 +261,13 @@ export const getIssueBrief = action('read the issue brief', async (payload, call
   } else {
     const h = brief.handover;
     const it = brief.item;
-    const s = it.stateOfPlay;
+    // The saved lines speak to the owner ("while you are away"); everyone else reads them about the owner.
+    const s = brief.viewer === 'owner' ? it.stateOfPlay : { ...it.stateOfPlay, ...coverStateOfPlay(it, h, today) };
+    const ownerFirst = firstName(h.owner);
     lines.push(
+      brief.viewer === 'owner'
+        ? `Viewer: the owner, ${h.owner.displayName}. Address them as "you".`
+        : `Viewer: ${brief.viewer === 'cover' ? 'a cover' : 'someone else'}, NOT the owner. Refer to the owner by name (${ownerFirst}), never as "you".`,
       `${key} ${short(it.title, 120)} was handed over by ${h.owner.displayName}${it.cover ? ` to ${it.cover.displayName}` : ''} (${it.mode}), ${formatRange(h.start, h.end, today)}; handover ${h.id} is ${h.status}.`,
       `State of play when handed over: stands: ${s.stands} | waiting on: ${s.waitingOn} | next: ${s.next}${s.riskNote ? ` | risk: ${s.riskNote}` : ''}`,
       `Risk then: ${it.risk.level}. Signals: ${it.signals.map((x) => x.reason).join('; ') || 'none'}.`,
@@ -269,7 +282,13 @@ export const getIssueBrief = action('read the issue brief', async (payload, call
     const comments = [...(f.comment?.comments ?? [])].sort((a, b) => b.created.localeCompare(a.created)).slice(0, 5);
     if (comments.length) {
       lines.push('Last comments (newest first):');
-      lines.push(...comments.map((c) => `- ${c.author?.displayName ?? 'Someone'} on ${formatDate(c.created, today)}: "${short(adfToText(c.body), 240)}"`));
+      const ownerNames = brief ? ownerNameVariants(brief.handover.owner) : [];
+      lines.push(
+        ...comments.map((c) => {
+          const v = viewComment(c.author, adfToText(c.body), [...ownerNames, ...(brief ? mentionTexts(c.body, brief.handover.owner.accountId) : [])]);
+          return `- ${v.name || 'Someone'} on ${formatDate(c.created, today)}: "${short(v.text, 240)}"`;
+        }),
+      );
     }
   }
   return lines.join('\n');

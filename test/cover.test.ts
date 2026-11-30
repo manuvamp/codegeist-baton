@@ -5,10 +5,10 @@ import { arjun, bot, change, comment, ctx, history, issue, lee, manu, noDefault,
 const ids = (c: { person: { accountId: string } }[]) => c.map((x) => x.person.accountId);
 
 describe('suggestIssueCovers', () => {
-  it('scores a previous assignee +3 and dates it by the change that took the issue away', () => {
+  it('scores the assignee right before the owner +4 and dates it by the change that took the issue away', () => {
     const i = issue('A-1', { reporter: manu }, [], [history(lee, '2026-10-04T09:00:00.000Z', change('assignee', 'Priya Shah', 'Manu Parasuraman', 'u-priya'))]);
     const c = suggestIssueCovers(i, noDefault);
-    expect(c).toEqual([{ person: { accountId: 'u-priya', displayName: 'Priya Shah' }, score: 3, reasons: ['Was assignee until Oct 4'] }]);
+    expect(c).toEqual([{ person: { accountId: 'u-priya', displayName: 'Priya Shah' }, score: 4, reasons: ['Was assignee until Oct 4'] }]);
   });
 
   it('uses the last handover date when someone was assignee more than once', () => {
@@ -22,7 +22,7 @@ describe('suggestIssueCovers', () => {
       ],
     );
     const c = suggestIssueCovers(i, noDefault);
-    expect(c[0].score).toBe(3);
+    expect(c[0].score).toBe(4);
     expect(c[0].reasons).toEqual(['Was assignee until Nov 9']);
   });
 
@@ -94,8 +94,8 @@ describe('suggestIssueCovers', () => {
       [history(lee, '2026-10-04T09:00:00.000Z', change('assignee', 'Dana Cole', 'Manu Parasuraman', 'u-dana'))],
     );
     const c = suggestIssueCovers(i, noDefault);
-    // arjun 4, dana 3 (previous assignee), priya 2 and kim 2 tie (priya was added first), lee 1 (reporter) is cut
-    expect(ids(c)).toEqual(['u-arjun', 'u-dana', 'u-priya']);
+    // arjun 4 and dana 4 (previous assignee) tie: arjun is more recent; priya 2 and kim 2 tie: kim is more recent; lee 1 (reporter) is cut
+    expect(ids(c)).toEqual(['u-arjun', 'u-dana', 'u-kim']);
   });
 
   it('returns nothing when no one qualifies and there is no default cover', () => {

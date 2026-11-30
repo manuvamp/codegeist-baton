@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { pickDefaultProject } from '../../../../src/core/projects';
 import { api, readableError, type Project } from '../api';
+import { useDemoProject } from '../demoProject';
 import { Button, Icon, Spinner, useElapsed } from '../ui';
 
 type Msg = { kind: 'success' | 'error' | 'info'; text: string };
@@ -17,14 +18,19 @@ export function keyRange(created: string[]): string {
 /** Project list + Load/Remove, shared by the header panel and the Hand over callout. */
 function useDemo(onDone: () => void) {
   const [projects, setProjects] = useState<Project[]>();
-  const [key, setKey] = useState('');
+  const { key, setKey } = useDemoProject(); // app-level: survives tab switches, shared by the panel and the callout
   const [busy, setBusy] = useState<'load' | 'remove'>();
   const [msg, setMsg] = useState<Msg>();
   const [loaded, setLoaded] = useState<string>();
   useEffect(() => {
     api.listProjects()
-      .then((p) => { setProjects(p); const pick = pickDefaultProject(p); if (pick) setKey(pick.key); })
+      .then((p) => {
+        setProjects(p);
+        // Keep the user's choice while it is still a project they can use; otherwise the default.
+        if (!p.some((x) => x.key === key)) { const pick = pickDefaultProject(p); if (pick) setKey(pick.key); }
+      })
       .catch((e) => setMsg({ kind: 'error', text: readableError(e) }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const run = async (what: 'load' | 'remove') => {
     setBusy(what);

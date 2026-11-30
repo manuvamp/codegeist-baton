@@ -213,4 +213,6 @@ export interface IssueBrief {
   item: WorkItem;
   ledger: LedgerEntry[];
   today?: ISODate; // server date, so the panel formats dates like the rest of Baton
+  /** Who is looking: the owner reads the lines as "you", a cover (or the default cover) as "<owner>", anyone else too. */
+  viewer?: 'owner' | 'cover' | 'other';
 }

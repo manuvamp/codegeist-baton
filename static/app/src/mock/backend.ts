@@ -299,6 +299,7 @@ export async function handle(name: string, p: Record<string, unknown>): Promise<
       if (confluenceOff) throw new Error('Confluence is not reachable from Baton on this site. Connect Baton to Confluence to create the handover page.');
       return [
         { id: 's-prod', key: 'PROD', name: 'Product' },
+        { id: 's-me', key: '~61a5022af241500072f7d67c', name: 'Manu Vamp', type: 'personal' },
         { id: 's-eng', key: 'ENG', name: 'Engineering' },
         { id: 's-team', key: 'TEAM', name: 'Team handbook' },
       ];
@@ -395,6 +396,7 @@ export async function handle(name: string, p: Record<string, unknown>): Promise<
             item: it,
             ledger: (state.ledgers[h.id] ?? []).filter((e) => e.issueKey === key),
             today: TODAY,
+            viewer: h.owner.accountId === MANU.accountId ? 'owner' : 'cover',
           };
           return clone(brief);
         }

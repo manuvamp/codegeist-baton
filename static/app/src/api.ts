@@ -33,7 +33,7 @@ export interface AppContext {
 
 export interface DemoStep { step: string; ok: boolean; skipped?: boolean; key?: string; error?: string }
 export interface SimulateResult { steps: DemoStep[]; ok: number; failed: number; message: string }
-export interface Space { id: string; key: string; name: string }
+export interface Space { id: string; key: string; name: string; type?: string }
 export interface Project { key: string; name: string; projectTypeKey?: string }
 export interface GatherInput { reason: Reason; start: ISODate; end?: ISODate; defaultCover?: Person; note?: string }
 export interface HandoverPatch { defaultCover?: Person; start?: ISODate; end?: ISODate; note?: string; spaceId?: string }

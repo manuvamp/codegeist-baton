@@ -169,7 +169,7 @@ export async function deletePage(actor: Actor, id: string): Promise<void> {
 }
 
 /** Spaces where the caller may create pages (checked per space via /spaces/{id}/operations), max 25. */
-export async function listCreatableSpaces(actor: Actor = 'user', max = 25): Promise<{ id: string; key: string; name: string }[]> {
+export async function listCreatableSpaces(actor: Actor = 'user', max = 25): Promise<{ id: string; key: string; name: string; type?: string }[]> {
   const res = await call<{ results?: { id: string; key: string; name: string; type?: string }[] }>(
     actor,
     'confluence',
@@ -190,7 +190,7 @@ export async function listCreatableSpaces(actor: Actor = 'user', max = 25): Prom
       return false;
     }
   });
-  return spaces.filter((_, i) => checks[i]).slice(0, max).map((s) => ({ id: s.id, key: s.key, name: s.name }));
+  return spaces.filter((_, i) => checks[i]).slice(0, max).map((s) => ({ id: s.id, key: s.key, name: s.name, ...(s.type ? { type: s.type } : {}) }));
 }
 
 const DAY = 86_400_000;

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { IssueBrief } from '../../../../src/core/types';
+import { coverStateOfPlay } from '../../../../src/core/render';
 import { api, IS_MOCK, openRovo, readableError, useRovo } from '../api';
 import { TODAY } from '../mock/seed';
 import { firstName, fmtDate, NO_COVER, rovoOffNote } from '../format';
@@ -30,6 +31,8 @@ export function IssuePanel({ issueKey }: { issueKey?: string }) {
       setError(readableError(e));
     }
   };
+  // The saved lines speak to the owner ("while you are away"): a cover or anyone else reads them about the owner.
+  const sop = brief.viewer === 'owner' || brief.viewer === undefined ? item.stateOfPlay : { ...item.stateOfPlay, ...coverStateOfPlay(item, h, today) };
   const status = h.status === 'returned' ? 'returned' : h.end ? `back ${fmtDate(h.end, today)}` : 'not coming back to it';
   return (
     <div className="panel">
@@ -44,9 +47,9 @@ export function IssuePanel({ issueKey }: { issueKey?: string }) {
       </div>
       <div className="sop">
         <div className="sop-head"><span className="eyebrow">State of play</span><SourceMarker source={item.stateOfPlay.source} /></div>
-        <span className="small muted" style={{ fontWeight: 653, paddingTop: 6 }}>Stands</span><span className="v">{item.stateOfPlay.stands}</span>
-        <span className="small muted" style={{ fontWeight: 653, paddingTop: 6 }}>Waiting on</span><span className="v">{item.stateOfPlay.waitingOn}</span>
-        <span className="small muted" style={{ fontWeight: 653, paddingTop: 6 }}>Next</span><span className="v">{item.stateOfPlay.next}</span>
+        <span className="small muted" style={{ fontWeight: 653, paddingTop: 6 }}>Stands</span><span className="v">{sop.stands}</span>
+        <span className="small muted" style={{ fontWeight: 653, paddingTop: 6 }}>Waiting on</span><span className="v">{sop.waitingOn}</span>
+        <span className="small muted" style={{ fontWeight: 653, paddingTop: 6 }}>Next</span><span className="v">{sop.next}</span>
       </div>
       <h4>Since the handover</h4>
       <LedgerList entries={brief.ledger} today={today} />

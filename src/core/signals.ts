@@ -2,6 +2,7 @@
 import { adfMentions, adfToText, excerpt } from './adf';
 import type { AdfNode, JiraComment, JiraIssue, JiraUser, RawPage } from './raw';
 import { dateOnly, daysBetween, fmtDate, toMs } from './dates';
+import { mentionTexts, ownerNameVariants, viewComment } from './demo';
 import type { ISODate, Person, Risk, Signal } from './types';
 
 export interface GatherContext {
@@ -12,6 +13,8 @@ export interface GatherContext {
   now: ISODate;
   siteUrl: string;
   defaultCover?: Person;
+  /** The seeded colleagues of Baton's demo data (DemoState.colleagues): lets a demo comment be credited to a real person. */
+  demoColleagues?: Person[];
 }
 
 const DAY = 86_400_000;
@@ -76,13 +79,12 @@ export function isWaitingOnOwner(
   if (!mentionsOwner && !(ownerInvolved && endsWithQuestion(text))) return { waiting: false };
   const author = toPerson(latest.author);
   if (!author) return { waiting: false };
-  // Baton's demo comments are posted by the app "on behalf of" a colleague; name that colleague, marked (demo).
-  const demo = latest.author.accountType === 'app' ? DEMO_ON_BEHALF.exec(text) : null;
-  const by = demo ? { ...author, displayName: `${demo[1].trim()} (demo)` } : author;
-  return { waiting: true, question: { by, at: latest.created, excerpt: excerpt(text, 300) } };
+  // Baton's demo comments are posted by the app "on behalf of" a colleague; name that colleague, marked (demo),
+  // and leave out the "Demo: (on behalf of ...)" prefix and the leading "@Owner".
+  const view = viewComment(latest.author, text, ownerNameVariants(users.get(ownerId), mentionTexts(latest.body, ownerId)));
+  const by = view.demo ? { ...author, displayName: view.name } : author;
+  return { waiting: true, question: { by, at: latest.created, excerpt: excerpt(view.text, 300) } };
 }
-
-const DEMO_ON_BEHALF = /^Demo: \(on behalf of ([^)]{1,100})\)/;
 
 // ---------------------------------------------------------------- links
 

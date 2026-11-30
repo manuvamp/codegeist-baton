@@ -1,0 +1,19 @@
+[
+  {"id": "n01", "text": "Everyone has inherited a pile of tickets with no context. A colleague goes on leave, the tickets change owner, and nothing else moves. Which one is about to bite? Who is still waiting on an answer?"},
+  {"id": "n02", "text": "This is Baton. Out-of-office apps reassign your tickets. Baton hands over your work, in three acts: before you go, while you are out, and when you are back."},
+  {"id": "n03", "text": "Act one. On an empty site, one click loads demo data: eight issues and a Confluence page, assigned to me. Demo comments are labelled, so nothing pretends to be a real colleague."},
+  {"id": "n04", "text": "I am going on leave for twelve days. I give Baton my dates, a default cover and a note, and press Gather. It reads my Jira and Confluence work."},
+  {"id": "n05", "text": "Everything is ranked by risk, and every point has a reason: a question waiting on me, overdue, or it blocks another issue. Each item also gets a suggested cover, with the reason why."},
+  {"id": "n06", "text": "Now Rovo writes the state of play for each item: where it stands, what it is waiting on, and the next step. The agent reads the facts Baton gathered, and I confirm what it saves into my draft. Every card now says Written by Rovo, and I can edit any line."},
+  {"id": "n07", "text": "Before anything changes, Baton shows the page it will create, then lists exactly what it will do. I pass the baton: a Confluence page, a comment on each issue, and each one assigned to its cover, as me."},
+  {"id": "n08", "text": "The handover page opens with one mention per cover, my note, what needs attention this week, and a table for each cover. On every issue, a comment gives the same three lines."},
+  {"id": "n09", "text": "Act two. Weeks go by. To show that without waiting, this demo button makes the changes a team would make: a decision, a question for me, one issue closed, one handed back. It is a demo button, and it says so."},
+  {"id": "n10", "text": "On the issue itself, a Baton panel shows who handed it to whom, the three lines, and what has changed since the handover."},
+  {"id": "n11", "text": "I can ask the agent what I need to know about this issue. The answer comes from the handover and the ledger, not a guess: the state of play, the decision, and what is left to do."},
+  {"id": "n12", "text": "Act three. I am back. Baton reads Jira again, so the letter is right even if an event was missed. What is waiting on me comes first. Then what came back to me, the decision with the sentence quoted and who said it, what closed, and what stayed with my cover."},
+  {"id": "n13", "text": "Catch me up with Rovo gives the same recap in chat, starting with what is waiting on me. It is the letter most of us would like waiting for us after time away."},
+  {"id": "n14", "text": "Take my work back shows a plan first. What Baton assigned to the cover returns to me. Anything someone moved on stays where it is. Then the handover closes, and the page says Returned."},
+  {"id": "n15", "text": "Baton also exposes read-only tools over MCP. Here an outside client connects, lists the six tools, and asks about an issue. The answer comes from Jira, as me. An open source skill file tells any agent when to call each tool."},
+  {"id": "n16", "text": "Under the hood, Baton is a Forge app. The gathering is deterministic, with two hundred and sixty-eight unit tests. Rovo does the writing, through an agent with actions and a reusable skill. And your data stays inside Atlassian."},
+  {"id": "n17", "text": "Baton. Out-of-office apps reassign your tickets. Baton hands over your work."}
+]

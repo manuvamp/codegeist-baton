@@ -1,0 +1,87 @@
+<template>
+  <style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root { --ground: #0C1222; --ink: #F5F1E8; --amber: #F6A21E; --muted: #9AA7BD; }
+
+    #root { position:absolute; inset:0; background:var(--ground); font-family:Inter, sans-serif; color:var(--ink); overflow:hidden; }
+    .stage { position:absolute; inset:0; }
+    .mark { width:120px; height:120px; border-radius:28px; background:var(--amber); position:relative; flex:none; }
+    .mark:before { content:""; position:absolute; left:20px; top:54px; width:80px; height:14px; border-radius:7px; background:#fff; transform:rotate(-38deg); }
+    .mark:after { content:""; position:absolute; left:74px; top:26px; width:16px; height:16px; border-radius:50%; background:#1B1405; }
+    .glow { position:absolute; border-radius:50%; filter:blur(120px); opacity:0.5; }
+    
+    .win { position:absolute; left:192px; top:150px; width:1536px; height:780px; border-radius:18px; background:#0D1117; border:1px solid #263041; overflow:hidden; box-shadow:0 30px 80px rgba(0,0,0,0.5); }
+    .bar { height:58px; background:#161C27; display:flex; align-items:center; gap:10px; padding:0 22px; }
+    .bar i { width:16px; height:16px; border-radius:50%; background:#3A4457; display:block; }
+    .bar span { margin-left:18px; color:var(--muted); font-size:22px; font-family:'JetBrains Mono', monospace; }
+    .body { padding:26px 34px; font-family:'JetBrains Mono', monospace; font-size:27px; line-height:1.42; color:#D7DEEA; }
+    .cmd { color:#fff; margin-bottom:10px; white-space:nowrap; overflow:hidden; width:0; }
+    .ln { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .call { color:var(--amber); margin-top:10px; }
+    .tool { color:#8FD0A5; }
+    .ok { color:#8FD0A5; }
+    .cap { position:absolute; left:192px; top:78px; font-size:30px; color:var(--muted); font-weight:600; }
+    .cap b { color:var(--ink); }
+    .note { position:absolute; left:192px; top:944px; font-size:25px; color:var(--muted); font-weight:500; }
+
+  </style>
+  <div id="root" data-composition-id="terminal" data-width="1920" data-height="1080">
+    <div class="stage" id="terminal-stage">
+
+      <div class="cap"><b>An outside MCP client</b> calls Baton's tools (tools/mcp-check, official TypeScript SDK)</div>
+      <div class="note">Run after the take-back, so get-handover reports no handover; get-issue-brief reads the live issue.</div>
+      <div class="win">
+        <div class="bar"><i></i><i></i><i></i><span>terminal</span></div>
+        <div class="body">
+          <div class="cmd" id="term-cmd">$ npm run check</div>
+                    <div class="ln ok" id="term-l0">CONNECTED after OAuth</div>
+          <div class="ln out" id="term-l1">TOOLS:</div>
+          <div class="ln tool" id="term-l2">  - get-handover-draft</div>
+          <div class="ln tool" id="term-l3">  - get-handover</div>
+          <div class="ln tool" id="term-l4">  - whats-waiting-on-me</div>
+          <div class="ln tool" id="term-l5">  - changes-since</div>
+          <div class="ln tool" id="term-l6">  - get-issue-brief</div>
+          <div class="ln tool" id="term-l7">  - get-recap</div>
+          <div class="ln call" id="term-l8">CALL get-handover args={} isError=false</div>
+          <div class="ln out" id="term-l9">You have no handover and are not covering anyone. Open Baton in Jira to start one.</div>
+          <div class="ln call" id="term-l10">CALL whats-waiting-on-me args={} isError=false</div>
+          <div class="ln out" id="term-l11">Nothing is waiting on you right now.</div>
+          <div class="ln call" id="term-l12">CALL get-issue-brief args={"issueKey":"MP-45"} isError=false</div>
+          <div class="ln out" id="term-l13">Baton has no handover for MP-45.</div>
+          <div class="ln out" id="term-l14">Now: status Backlog; assignee Manu Vamp; due Nov 26; priority Highest.</div>
+          <div class="ln out" id="term-l15">Last comments (newest first):</div>
+          <div class="ln out" id="term-l16">- Manu Vamp on Nov 30: "Back from leave and taking this back. Thanks, Ryan, for covering."</div>
+          <div class="ln out" id="term-l17">- Ryan Lee (demo) on Nov 30: "@Manu Vamp can you confirm the date before we tell the customer?"</div>
+          <div class="ln out" id="term-l18">- Manu Vamp on Nov 30: "Handed over by Baton. Manu is away Dec 3 to Dec 15, and Ryan Lee is covering it. Where it stands: Backlog. Ryan last commented on Nov 30. Overdue since Nov 26. Waiting on: Ryan's question about rolling back the timeout change or waiting…"</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#terminal-stage", {opacity:0}, {opacity:1, duration:0.35, ease:"power1.out"}, 0);
+
+    tl.to("#term-cmd", {width:480, duration:1.2, ease:"steps(16)"}, 0.7);
+    tl.fromTo("#term-l0", {opacity:0, x:-12}, {opacity:1, x:0, duration:0.25, ease:"power1.out"}, 2.2);
+    tl.fromTo("#term-l1", {opacity:0, x:-12}, {opacity:1, x:0, duration:0.25, ease:"power1.out"}, 2.65);
+    tl.fromTo("#term-l2", {opacity:0, x:-12}, {opacity:1, x:0, duration:0.25, ease:"power1.out"}, 3.1);
+    tl.fromTo("#term-l3", {opacity:0, x:-12}, {opacity:1, x:0, duration:0.25, ease:"power1.out"}, 3.45);
+    tl.fromTo("#term-l4", {opacity:0, x:-12}, {opacity:1, x:0, duration:0.25, ease:"power1.out"}, 3.8);
+    tl.fromTo("#term-l5", {opacity:0, x:-12}, {opacity:1, x:0, duration:0.25, ease:"power1.out"}, 4.15);
+    tl.fromTo("#term-l6", {opacity:0, x:-12}, {opacity:1, x:0, duration:0.25, ease:"power1.out"}, 4.5);
+    tl.fromTo("#term-l7", {opacity:0, x:-12}, {opacity:1, x:0, duration:0.25, ease:"power1.out"}, 4.85);
+    tl.fromTo("#term-l8", {opacity:0, x:-12}, {opacity:1, x:0, duration:0.25, ease:"power1.out"}, 5.2);
+    tl.fromTo("#term-l9", {opacity:0, x:-12}, {opacity:1, x:0, duration:0.25, ease:"power1.out"}, 6.0);
+    tl.fromTo("#term-l10", {opacity:0, x:-12}, {opacity:1, x:0, duration:0.25, ease:"power1.out"}, 6.45);
+    tl.fromTo("#term-l11", {opacity:0, x:-12}, {opacity:1, x:0, duration:0.25, ease:"power1.out"}, 7.25);
+    tl.fromTo("#term-l12", {opacity:0, x:-12}, {opacity:1, x:0, duration:0.25, ease:"power1.out"}, 7.7);
+    tl.fromTo("#term-l13", {opacity:0, x:-12}, {opacity:1, x:0, duration:0.25, ease:"power1.out"}, 8.5);
+    tl.fromTo("#term-l14", {opacity:0, x:-12}, {opacity:1, x:0, duration:0.25, ease:"power1.out"}, 8.95);
+    tl.fromTo("#term-l15", {opacity:0, x:-12}, {opacity:1, x:0, duration:0.25, ease:"power1.out"}, 9.4);
+    tl.fromTo("#term-l16", {opacity:0, x:-12}, {opacity:1, x:0, duration:0.25, ease:"power1.out"}, 9.85);
+    tl.fromTo("#term-l17", {opacity:0, x:-12}, {opacity:1, x:0, duration:0.25, ease:"power1.out"}, 10.3);
+    tl.fromTo("#term-l18", {opacity:0, x:-12}, {opacity:1, x:0, duration:0.25, ease:"power1.out"}, 10.75);
+    window.__timelines["terminal"] = tl;
+  </script>
+</template>

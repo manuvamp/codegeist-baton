@@ -1,0 +1,45 @@
+<template>
+  <style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root { --ground: #0C1222; --ink: #F5F1E8; --amber: #F6A21E; --muted: #9AA7BD; }
+
+    #root { position:absolute; inset:0; background:var(--ground); font-family:Inter, sans-serif; color:var(--ink); overflow:hidden; }
+    .stage { position:absolute; inset:0; }
+    .mark { width:120px; height:120px; border-radius:28px; background:var(--amber); position:relative; flex:none; }
+    .mark:before { content:""; position:absolute; left:20px; top:54px; width:80px; height:14px; border-radius:7px; background:#fff; transform:rotate(-38deg); }
+    .mark:after { content:""; position:absolute; left:74px; top:26px; width:16px; height:16px; border-radius:50%; background:#1B1405; }
+    .glow { position:absolute; border-radius:50%; filter:blur(120px); opacity:0.5; }
+    
+    .glow.a { width:700px; height:700px; background:#F6A21E; left:1200px; top:500px; opacity:0.35; }
+    .wrap { position:absolute; left:192px; top:370px; }
+    .kick { font-size:38px; font-weight:700; color:var(--amber); letter-spacing:0.14em; text-transform:uppercase; }
+    .name { font-size:150px; font-weight:900; letter-spacing:-0.04em; line-height:1.05; margin-top:14px; }
+    .bar { height:8px; width:0; background:var(--amber); border-radius:4px; margin-top:34px; }
+    .blurb { font-size:40px; color:var(--muted); margin-top:26px; font-weight:500; }
+
+  </style>
+  <div id="root" data-composition-id="ch3" data-width="1920" data-height="1080">
+    <div class="stage" id="ch3-stage">
+
+      <div class="glow a"></div>
+      <div class="wrap">
+        <div class="kick" id="ch3-kick">Act three</div>
+        <div class="name" id="ch3-name">When you're back</div>
+        <div class="bar" id="ch3-bar"></div>
+        <div class="blurb" id="ch3-blurb">Catch up, take it back</div>
+      </div>
+
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#ch3-stage", {opacity:0}, {opacity:1, duration:0.35, ease:"power1.out"}, 0);
+
+    tl.fromTo("#ch3-kick", {opacity:0, x:-30}, {opacity:1, x:0, duration:0.45, ease:"power2.out"}, 0.2);
+    tl.fromTo("#ch3-name", {opacity:0, y:34}, {opacity:1, y:0, duration:0.6, ease:"power3.out"}, 0.35);
+    tl.fromTo("#ch3-bar", {width:0}, {width:420, duration:0.7, ease:"power2.inOut"}, 0.7);
+    tl.fromTo("#ch3-blurb", {opacity:0}, {opacity:1, duration:0.5}, 1.0);
+
+    window.__timelines["ch3"] = tl;
+  </script>
+</template>

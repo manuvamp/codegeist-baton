@@ -1,0 +1,12 @@
+*.mp3
+*.mp4
+*.wav
+*.webm
+.hyperframes/
+assets/
+audio/
+capture/
+node_modules/
+renders/
+snapshots/
+__pycache__/

@@ -1,0 +1,48 @@
+<template>
+  <style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root { --ground: #0C1222; --ink: #F5F1E8; --amber: #F6A21E; --muted: #9AA7BD; }
+
+    #root { position:absolute; inset:0; background:var(--ground); font-family:Inter, sans-serif; color:var(--ink); overflow:hidden; }
+    .stage { position:absolute; inset:0; }
+    .mark { width:120px; height:120px; border-radius:28px; background:var(--amber); position:relative; flex:none; }
+    .mark:before { content:""; position:absolute; left:20px; top:54px; width:80px; height:14px; border-radius:7px; background:#fff; transform:rotate(-38deg); }
+    .mark:after { content:""; position:absolute; left:74px; top:26px; width:16px; height:16px; border-radius:50%; background:#1B1405; }
+    .glow { position:absolute; border-radius:50%; filter:blur(120px); opacity:0.5; }
+    
+    .glow.a { width:1000px; height:1000px; background:#F6A21E; left:700px; top:200px; opacity:0.28; }
+    .wrap { position:absolute; left:0; right:0; top:260px; text-align:center; }
+    .row { display:flex; justify-content:center; align-items:center; gap:36px; }
+    h1 { font-size:190px; font-weight:900; letter-spacing:-0.045em; line-height:1; }
+    .t1 { font-size:54px; font-weight:700; margin-top:40px; letter-spacing:-0.02em; }
+    .t1 b { color:var(--amber); }
+    .t2 { font-size:38px; color:var(--muted); margin-top:44px; font-weight:600; }
+    .t3 { font-size:30px; color:var(--muted); margin-top:16px; font-weight:500; }
+
+  </style>
+  <div id="root" data-composition-id="end" data-width="1920" data-height="1080">
+    <div class="stage" id="end-stage">
+
+      <div class="glow a"></div>
+      <div class="wrap">
+        <div class="row"><div class="mark" id="end-mark"></div><h1 id="end-h1">Baton</h1></div>
+        <div class="t1" id="end-t1">Out-of-office apps reassign your tickets.<br/><b>Baton hands over your work.</b></div>
+        <div class="t2" id="end-t2">Codegeist 2026 &middot; Apps for Business Teams</div>
+        <div class="t3" id="end-t3">Bonus categories: Best Agents &middot; Best app with Atlassian MCP</div>
+      </div>
+
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#end-stage", {opacity:0}, {opacity:1, duration:0.35, ease:"power1.out"}, 0);
+
+    tl.fromTo("#end-mark", {opacity:0, scale:0.6}, {opacity:1, scale:1, duration:0.6, ease:"back.out(1.6)"}, 0.3);
+    tl.fromTo("#end-h1", {opacity:0, x:-30}, {opacity:1, x:0, duration:0.6, ease:"power3.out"}, 0.45);
+    tl.fromTo("#end-t1", {opacity:0, y:24}, {opacity:1, y:0, duration:0.7, ease:"power3.out"}, 1.0);
+    tl.fromTo("#end-t2", {opacity:0}, {opacity:1, duration:0.6}, 2.6);
+    tl.fromTo("#end-t3", {opacity:0}, {opacity:1, duration:0.6}, 3.4);
+
+    window.__timelines["end"] = tl;
+  </script>
+</template>

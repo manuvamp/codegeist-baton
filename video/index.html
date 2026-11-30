@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>Baton demo video</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root { --ground: #0C1222; --ink: #F5F1E8; --amber: #F6A21E; --muted: #9AA7BD; }
+
+      html, body { width:1920px; height:1080px; overflow:hidden; background:var(--ground); font-family:Inter, sans-serif; }
+      #root { position:relative; width:1920px; height:1080px; overflow:hidden; background:var(--ground); }
+      .zoomwrap { position:absolute; left:0; top:0; width:1920px; height:1080px; }
+      .zoomwrap video { position:absolute; left:0; top:0; width:1920px; height:1080px; object-fit:fill; }
+      .label { position:absolute; left:192px; bottom:112px; display:flex; align-items:center; gap:16px;
+        background:rgba(12,18,34,0.92); color:var(--ink); padding:16px 28px 16px 20px; border-radius:14px;
+        font-size:34px; font-weight:600; letter-spacing:-0.01em; box-shadow:0 10px 30px rgba(0,0,0,0.28); }
+      .label i { width:14px; height:14px; border-radius:50%; background:var(--amber); display:block; flex:none; }
+      .speed { position:absolute; right:192px; bottom:122px; background:var(--amber); color:#1B1405; font-weight:800;
+        font-size:28px; padding:8px 18px; border-radius:999px; letter-spacing:0.01em; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="257.78" data-width="1920" data-height="1080">
+
+    <div id="zw-s01_list" class="zoomwrap" style="z-index:2">
+      <video id="v-s01_list" class="clip" src="assets/shots/s01_list.mp4" muted playsinline
+        data-start="0.0" data-duration="13.4" data-track-index="1"></video>
+    </div>
+    <div id="lb-s01_list-0" class="clip label" data-start="3.5" data-duration="7" data-track-index="3" style="z-index:30"><i></i><span>A pile of tickets, a new owner, no context</span></div>
+    <div id="zw-s03_load" class="zoomwrap" style="z-index:3">
+      <video id="v-s03_load" class="clip" src="assets/shots/s03_load.mp4" muted playsinline
+        data-start="26.4" data-duration="13.77" data-track-index="1"></video>
+    </div>
+    <div id="lb-s03_load-0" class="clip label" data-start="27.4" data-duration="11.5" data-track-index="3" style="z-index:30"><i></i><span>Demo data: 8 issues and a Confluence page</span></div>
+    <div id="sp-s03_load-0" class="clip speed" data-start="27.9" data-duration="3.9" data-track-index="4" style="z-index:31">5x speed-up</div>
+    <div id="zw-s04_form" class="zoomwrap" style="z-index:4">
+      <video id="v-s04_form" class="clip" src="assets/shots/s04_form.mp4" muted playsinline
+        data-start="40.17" data-duration="12.63" data-track-index="1"></video>
+    </div>
+    <div id="lb-s04_form-0" class="clip label" data-start="40.97" data-duration="10.8" data-track-index="3" style="z-index:30"><i></i><span>Hand over: dates, a default cover, a note</span></div>
+    <div id="sp-s04_form-0" class="clip speed" data-start="40.17" data-duration="12.14" data-track-index="4" style="z-index:31">2.8x speed-up</div>
+    <div id="zw-s05_cards" class="zoomwrap" style="z-index:5">
+      <video id="v-s05_cards" class="clip" src="assets/shots/s05_cards.mp4" muted playsinline
+        data-start="52.8" data-duration="12.5" data-track-index="1"></video>
+    </div>
+    <div id="lb-s05_cards-0" class="clip label" data-start="53.6" data-duration="10.8" data-track-index="3" style="z-index:30"><i></i><span>Ranked by risk, every point with a reason</span></div>
+    <div id="sp-s05_cards-0" class="clip speed" data-start="52.8" data-duration="12.0" data-track-index="4" style="z-index:31">2.5x speed-up</div>
+    <div id="zw-s06_rovo" class="zoomwrap" style="z-index:6">
+      <video id="v-s06_rovo" class="clip" src="assets/shots/s06_rovo.mp4" muted playsinline
+        data-start="65.3" data-duration="25.0" data-track-index="1"></video>
+    </div>
+    <div id="lb-s06_rovo-0" class="clip label" data-start="66.5" data-duration="21" data-track-index="3" style="z-index:30"><i></i><span>Rovo writes the state of play. You confirm what it saves.</span></div>
+    <div id="sp-s06_rovo-0" class="clip speed" data-start="72.3" data-duration="3.5" data-track-index="4" style="z-index:31">6x speed-up</div>
+    <div id="sp-s06_rovo-1" class="clip speed" data-start="75.8" data-duration="8.0" data-track-index="4" style="z-index:31">2x speed-up</div>
+    <div id="sp-s06_rovo-2" class="clip speed" data-start="83.8" data-duration="6.0" data-track-index="4" style="z-index:31">3x speed-up</div>
+    <div id="zw-s07_pass" class="zoomwrap" style="z-index:7">
+      <video id="v-s07_pass" class="clip" src="assets/shots/s07_pass.mp4" muted playsinline
+        data-start="90.3" data-duration="20.1" data-track-index="1"></video>
+    </div>
+    <div id="lb-s07_pass-0" class="clip label" data-start="91.1" data-duration="17.5" data-track-index="3" style="z-index:30"><i></i><span>Preview the page, then an exact list of what will change</span></div>
+    <div id="sp-s07_pass-0" class="clip speed" data-start="90.3" data-duration="5.71" data-track-index="4" style="z-index:31">3.5x speed-up</div>
+    <div id="sp-s07_pass-1" class="clip speed" data-start="96.01" data-duration="7.33" data-track-index="4" style="z-index:31">1.5x speed-up</div>
+    <div id="sp-s07_pass-2" class="clip speed" data-start="103.35" data-duration="2.25" data-track-index="4" style="z-index:31">4x speed-up</div>
+    <div id="sp-s07_pass-3" class="clip speed" data-start="105.6" data-duration="4.0" data-track-index="4" style="z-index:31">1.5x speed-up</div>
+    <div id="zw-s08_page" class="zoomwrap" style="z-index:8">
+      <video id="v-s08_page" class="clip" src="assets/shots/s08_page.mp4" muted playsinline
+        data-start="110.4" data-duration="11.5" data-track-index="1"></video>
+    </div>
+    <div id="lb-s08_page-0" class="clip label" data-start="111.0" data-duration="5.0" data-track-index="3" style="z-index:30"><i></i><span>The Confluence handover page</span></div>
+    <div id="lb-s08_page-1" class="clip label" data-start="116.6" data-duration="5.0" data-track-index="3" style="z-index:30"><i></i><span>A comment on every handed-over issue</span></div>
+    <div id="sp-s08_page-0" class="clip speed" data-start="110.4" data-duration="6.0" data-track-index="4" style="z-index:31">2.5x speed-up</div>
+    <div id="zw-s09_sim" class="zoomwrap" style="z-index:9">
+      <video id="v-s09_sim" class="clip" src="assets/shots/s09_sim.mp4" muted playsinline
+        data-start="124.1" data-duration="15.5" data-track-index="1"></video>
+    </div>
+    <div id="lb-s09_sim-0" class="clip label" data-start="124.9" data-duration="14" data-track-index="3" style="z-index:30"><i></i><span>Demo button: fast-forwards the time away</span></div>
+    <div id="zw-s10_panel" class="zoomwrap" style="z-index:10">
+      <video id="v-s10_panel" class="clip" src="assets/shots/s10_panel.mp4" muted playsinline
+        data-start="139.6" data-duration="10.5" data-track-index="1"></video>
+    </div>
+    <div id="lb-s10_panel-0" class="clip label" data-start="140.4" data-duration="9" data-track-index="3" style="z-index:30"><i></i><span>Baton handover panel on the issue</span></div>
+    <div id="sp-s10_panel-0" class="clip speed" data-start="139.6" data-duration="7.0" data-track-index="4" style="z-index:31">2x speed-up</div>
+    <div id="zw-s11_ask" class="zoomwrap" style="z-index:11">
+      <video id="v-s11_ask" class="clip" src="assets/shots/s11_ask.mp4" muted playsinline
+        data-start="150.1" data-duration="14.17" data-track-index="1"></video>
+    </div>
+    <div id="lb-s11_ask-0" class="clip label" data-start="150.9" data-duration="12.8" data-track-index="3" style="z-index:30"><i></i><span>Ask Baton about this issue (the Rovo agent)</span></div>
+    <div id="sp-s11_ask-0" class="clip speed" data-start="153.18" data-duration="2.6" data-track-index="4" style="z-index:31">5x speed-up</div>
+    <div id="sp-s11_ask-1" class="clip speed" data-start="155.78" data-duration="8.0" data-track-index="4" style="z-index:31">2.5x speed-up</div>
+    <div id="zw-s12_letter" class="zoomwrap" style="z-index:12">
+      <video id="v-s12_letter" class="clip" src="assets/shots/s12_letter.mp4" muted playsinline
+        data-start="166.47" data-duration="18.67" data-track-index="1"></video>
+    </div>
+    <div id="lb-s12_letter-0" class="clip label" data-start="167.27" data-duration="17" data-track-index="3" style="z-index:30"><i></i><span>Welcome back: what is waiting on you comes first</span></div>
+    <div id="sp-s12_letter-0" class="clip speed" data-start="166.47" data-duration="18.18" data-track-index="4" style="z-index:31">2.2x speed-up</div>
+    <div id="zw-s13_catchup" class="zoomwrap" style="z-index:13">
+      <video id="v-s13_catchup" class="clip" src="assets/shots/s13_catchup.mp4" muted playsinline
+        data-start="185.14" data-duration="12.47" data-track-index="1"></video>
+    </div>
+    <div id="lb-s13_catchup-0" class="clip label" data-start="185.94" data-duration="11" data-track-index="3" style="z-index:30"><i></i><span>Catch me up with Rovo</span></div>
+    <div id="sp-s13_catchup-0" class="clip speed" data-start="185.14" data-duration="3.33" data-track-index="4" style="z-index:31">1.5x speed-up</div>
+    <div id="sp-s13_catchup-1" class="clip speed" data-start="188.47" data-duration="2.33" data-track-index="4" style="z-index:31">3x speed-up</div>
+    <div id="sp-s13_catchup-2" class="clip speed" data-start="190.81" data-duration="6.29" data-track-index="4" style="z-index:31">3.5x speed-up</div>
+    <div id="zw-s14_takeback" class="zoomwrap" style="z-index:14">
+      <video id="v-s14_takeback" class="clip" src="assets/shots/s14_takeback.mp4" muted playsinline
+        data-start="197.61" data-duration="18.87" data-track-index="1"></video>
+    </div>
+    <div id="lb-s14_takeback-0" class="clip label" data-start="198.41" data-duration="11.2" data-track-index="3" style="z-index:30"><i></i><span>Take my work back: a plan first, then one click</span></div>
+    <div id="lb-s14_takeback-1" class="clip label" data-start="210.11" data-duration="5.8" data-track-index="3" style="z-index:30"><i></i><span>The Confluence page now says Returned</span></div>
+    <div id="sp-s14_takeback-0" class="clip speed" data-start="197.61" data-duration="12.17" data-track-index="4" style="z-index:31">2.3x speed-up</div>
+    <div id="sp-s14_takeback-1" class="clip speed" data-start="209.78" data-duration="5.91" data-track-index="4" style="z-index:31">2.2x speed-up</div>
+
+    <div id="title" data-composition-id="title" data-composition-src="compositions/title.html"
+      data-start="13.4" data-duration="10.8" data-track-index="2" data-track-kind="graphics"
+      data-width="1920" data-height="1080" style="z-index:40"></div>
+    <div id="ch1" data-composition-id="ch1" data-composition-src="compositions/ch1.html"
+      data-start="24.2" data-duration="2.2" data-track-index="2" data-track-kind="graphics"
+      data-width="1920" data-height="1080" style="z-index:40"></div>
+    <div id="ch2" data-composition-id="ch2" data-composition-src="compositions/ch2.html"
+      data-start="121.9" data-duration="2.2" data-track-index="2" data-track-kind="graphics"
+      data-width="1920" data-height="1080" style="z-index:40"></div>
+    <div id="ch3" data-composition-id="ch3" data-composition-src="compositions/ch3.html"
+      data-start="164.27" data-duration="2.2" data-track-index="2" data-track-kind="graphics"
+      data-width="1920" data-height="1080" style="z-index:40"></div>
+    <div id="terminal" data-composition-id="terminal" data-composition-src="compositions/terminal.html"
+      data-start="216.48" data-duration="18.2" data-track-index="2" data-track-kind="graphics"
+      data-width="1920" data-height="1080" style="z-index:40"></div>
+    <div id="hood" data-composition-id="hood" data-composition-src="compositions/hood.html"
+      data-start="234.68" data-duration="15.6" data-track-index="2" data-track-kind="graphics"
+      data-width="1920" data-height="1080" style="z-index:40"></div>
+    <div id="end" data-composition-id="end" data-composition-src="compositions/end.html"
+      data-start="250.28" data-duration="7.5" data-track-index="2" data-track-kind="graphics"
+      data-width="1920" data-height="1080" style="z-index:40"></div>
+      <audio id="mix" src="assets/mix.m4a" data-start="0" data-duration="257.78" data-volume="1"></audio>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#v-s01_list", {opacity:0}, {opacity:1, duration:0.3, ease:"power1.out"}, 0.0);
+      tl.fromTo("#zw-s01_list", {scale:1.0, transformOrigin:"30% 42%"}, {scale:1.14, transformOrigin:"30% 42%", duration:13.4, ease:"power1.inOut"}, 0.0);
+      tl.fromTo("#lb-s01_list-0", {opacity:0, y:14}, {opacity:1, y:0, duration:0.4, ease:"power2.out"}, 3.5);
+      tl.to("#lb-s01_list-0", {opacity:0, duration:0.3}, 10.15);
+      tl.fromTo("#v-s03_load", {opacity:0}, {opacity:1, duration:0.3, ease:"power1.out"}, 26.4);
+      tl.fromTo("#zw-s03_load", {scale:1.0, transformOrigin:"45% 45%"}, {scale:1.0, transformOrigin:"45% 45%", duration:5, ease:"power1.inOut"}, 26.4);
+      tl.fromTo("#zw-s03_load", {scale:1.0, transformOrigin:"45% 45%"}, {scale:1.22, transformOrigin:"45% 48%", duration:4, ease:"power1.inOut", immediateRender:false}, 31.4);
+      tl.fromTo("#zw-s03_load", {scale:1.22, transformOrigin:"45% 48%"}, {scale:1.22, transformOrigin:"45% 48%", duration:4.77, ease:"power1.inOut", immediateRender:false}, 35.4);
+      tl.fromTo("#lb-s03_load-0", {opacity:0, y:14}, {opacity:1, y:0, duration:0.4, ease:"power2.out"}, 27.4);
+      tl.to("#lb-s03_load-0", {opacity:0, duration:0.3}, 38.55);
+      tl.fromTo("#v-s04_form", {opacity:0}, {opacity:1, duration:0.3, ease:"power1.out"}, 40.17);
+      tl.fromTo("#zw-s04_form", {scale:1.05, transformOrigin:"45% 55%"}, {scale:1.18, transformOrigin:"45% 55%", duration:12.6, ease:"power1.inOut"}, 40.17);
+      tl.fromTo("#lb-s04_form-0", {opacity:0, y:14}, {opacity:1, y:0, duration:0.4, ease:"power2.out"}, 40.97);
+      tl.to("#lb-s04_form-0", {opacity:0, duration:0.3}, 51.42);
+      tl.fromTo("#v-s05_cards", {opacity:0}, {opacity:1, duration:0.3, ease:"power1.out"}, 52.8);
+      tl.fromTo("#zw-s05_cards", {scale:1.0, transformOrigin:"40% 40%"}, {scale:1.0, transformOrigin:"40% 40%", duration:3, ease:"power1.inOut"}, 52.8);
+      tl.fromTo("#zw-s05_cards", {scale:1.0, transformOrigin:"40% 40%"}, {scale:1.26, transformOrigin:"40% 42%", duration:3, ease:"power1.inOut", immediateRender:false}, 55.8);
+      tl.fromTo("#zw-s05_cards", {scale:1.26, transformOrigin:"40% 42%"}, {scale:1.26, transformOrigin:"40% 45%", duration:6.5, ease:"power1.inOut", immediateRender:false}, 58.8);
+      tl.fromTo("#lb-s05_cards-0", {opacity:0, y:14}, {opacity:1, y:0, duration:0.4, ease:"power2.out"}, 53.6);
+      tl.to("#lb-s05_cards-0", {opacity:0, duration:0.3}, 64.05);
+      tl.fromTo("#v-s06_rovo", {opacity:0}, {opacity:1, duration:0.3, ease:"power1.out"}, 65.3);
+      tl.fromTo("#zw-s06_rovo", {scale:1.0, transformOrigin:"50% 45%"}, {scale:1.0, transformOrigin:"50% 45%", duration:3, ease:"power1.inOut"}, 65.3);
+      tl.fromTo("#zw-s06_rovo", {scale:1.0, transformOrigin:"50% 45%"}, {scale:1.3, transformOrigin:"100% 45%", duration:2.5, ease:"power1.inOut", immediateRender:false}, 68.3);
+      tl.fromTo("#zw-s06_rovo", {scale:1.3, transformOrigin:"100% 45%"}, {scale:1.3, transformOrigin:"100% 50%", duration:5.0, ease:"power1.inOut", immediateRender:false}, 70.8);
+      tl.fromTo("#zw-s06_rovo", {scale:1.3, transformOrigin:"100% 50%"}, {scale:1.45, transformOrigin:"100% 58%", duration:1.5, ease:"power1.inOut", immediateRender:false}, 75.8);
+      tl.fromTo("#zw-s06_rovo", {scale:1.45, transformOrigin:"100% 58%"}, {scale:1.45, transformOrigin:"100% 58%", duration:5.5, ease:"power1.inOut", immediateRender:false}, 77.3);
+      tl.fromTo("#zw-s06_rovo", {scale:1.45, transformOrigin:"100% 58%"}, {scale:1.2, transformOrigin:"38% 42%", duration:2.0, ease:"power1.inOut", immediateRender:false}, 82.8);
+      tl.fromTo("#zw-s06_rovo", {scale:1.2, transformOrigin:"38% 42%"}, {scale:1.3, transformOrigin:"38% 45%", duration:5.5, ease:"power1.inOut", immediateRender:false}, 84.8);
+      tl.fromTo("#lb-s06_rovo-0", {opacity:0, y:14}, {opacity:1, y:0, duration:0.4, ease:"power2.out"}, 66.5);
+      tl.to("#lb-s06_rovo-0", {opacity:0, duration:0.3}, 87.15);
+      tl.fromTo("#v-s07_pass", {opacity:0}, {opacity:1, duration:0.3, ease:"power1.out"}, 90.3);
+      tl.fromTo("#zw-s07_pass", {scale:1.0, transformOrigin:"38% 40%"}, {scale:1.18, transformOrigin:"38% 45%", duration:5.5, ease:"power1.inOut"}, 90.3);
+      tl.fromTo("#zw-s07_pass", {scale:1.18, transformOrigin:"38% 45%"}, {scale:1.28, transformOrigin:"40% 52%", duration:1.0, ease:"power1.inOut", immediateRender:false}, 95.8);
+      tl.fromTo("#zw-s07_pass", {scale:1.28, transformOrigin:"40% 52%"}, {scale:1.28, transformOrigin:"40% 52%", duration:8.0, ease:"power1.inOut", immediateRender:false}, 96.8);
+      tl.fromTo("#zw-s07_pass", {scale:1.28, transformOrigin:"40% 52%"}, {scale:1.0, transformOrigin:"40% 40%", duration:1.5, ease:"power1.inOut", immediateRender:false}, 104.8);
+      tl.fromTo("#zw-s07_pass", {scale:1.0, transformOrigin:"40% 40%"}, {scale:1.18, transformOrigin:"40% 45%", duration:4.1, ease:"power1.inOut", immediateRender:false}, 106.3);
+      tl.fromTo("#lb-s07_pass-0", {opacity:0, y:14}, {opacity:1, y:0, duration:0.4, ease:"power2.out"}, 91.1);
+      tl.to("#lb-s07_pass-0", {opacity:0, duration:0.3}, 108.25);
+      tl.fromTo("#v-s08_page", {opacity:0}, {opacity:1, duration:0.3, ease:"power1.out"}, 110.4);
+      tl.fromTo("#zw-s08_page", {scale:1.0, transformOrigin:"50% 40%"}, {scale:1.12, transformOrigin:"50% 45%", duration:5.8, ease:"power1.inOut"}, 110.4);
+      tl.fromTo("#zw-s08_page", {scale:1.12, transformOrigin:"50% 45%"}, {scale:1.3, transformOrigin:"5% 62%", duration:0.6, ease:"power1.inOut", immediateRender:false}, 116.2);
+      tl.fromTo("#zw-s08_page", {scale:1.3, transformOrigin:"5% 62%"}, {scale:1.35, transformOrigin:"5% 62%", duration:5.1, ease:"power1.inOut", immediateRender:false}, 116.8);
+      tl.fromTo("#lb-s08_page-0", {opacity:0, y:14}, {opacity:1, y:0, duration:0.4, ease:"power2.out"}, 111.0);
+      tl.to("#lb-s08_page-0", {opacity:0, duration:0.3}, 115.65);
+      tl.fromTo("#lb-s08_page-1", {opacity:0, y:14}, {opacity:1, y:0, duration:0.4, ease:"power2.out"}, 116.6);
+      tl.to("#lb-s08_page-1", {opacity:0, duration:0.3}, 121.25);
+      tl.fromTo("#v-s09_sim", {opacity:0}, {opacity:1, duration:0.3, ease:"power1.out"}, 124.1);
+      tl.fromTo("#zw-s09_sim", {scale:1.0, transformOrigin:"45% 50%"}, {scale:1.0, transformOrigin:"45% 50%", duration:1.0, ease:"power1.inOut"}, 124.1);
+      tl.fromTo("#zw-s09_sim", {scale:1.0, transformOrigin:"45% 50%"}, {scale:1.5, transformOrigin:"45% 50%", duration:2.5, ease:"power1.inOut", immediateRender:false}, 125.1);
+      tl.fromTo("#zw-s09_sim", {scale:1.5, transformOrigin:"45% 50%"}, {scale:1.5, transformOrigin:"45% 50%", duration:12.0, ease:"power1.inOut", immediateRender:false}, 127.6);
+      tl.fromTo("#lb-s09_sim-0", {opacity:0, y:14}, {opacity:1, y:0, duration:0.4, ease:"power2.out"}, 124.9);
+      tl.to("#lb-s09_sim-0", {opacity:0, duration:0.3}, 138.55);
+      tl.fromTo("#v-s10_panel", {opacity:0}, {opacity:1, duration:0.3, ease:"power1.out"}, 139.6);
+      tl.fromTo("#zw-s10_panel", {scale:1.0, transformOrigin:"30% 55%"}, {scale:1.0, transformOrigin:"30% 55%", duration:4, ease:"power1.inOut"}, 139.6);
+      tl.fromTo("#zw-s10_panel", {scale:1.0, transformOrigin:"30% 55%"}, {scale:1.4, transformOrigin:"30% 60%", duration:3, ease:"power1.inOut", immediateRender:false}, 143.6);
+      tl.fromTo("#zw-s10_panel", {scale:1.4, transformOrigin:"30% 60%"}, {scale:1.4, transformOrigin:"30% 60%", duration:3.5, ease:"power1.inOut", immediateRender:false}, 146.6);
+      tl.fromTo("#lb-s10_panel-0", {opacity:0, y:14}, {opacity:1, y:0, duration:0.4, ease:"power2.out"}, 140.4);
+      tl.to("#lb-s10_panel-0", {opacity:0, duration:0.3}, 149.05);
+      tl.fromTo("#v-s11_ask", {opacity:0}, {opacity:1, duration:0.3, ease:"power1.out"}, 150.1);
+      tl.fromTo("#zw-s11_ask", {scale:1.0, transformOrigin:"50% 50%"}, {scale:1.0, transformOrigin:"50% 50%", duration:3, ease:"power1.inOut"}, 150.1);
+      tl.fromTo("#zw-s11_ask", {scale:1.0, transformOrigin:"50% 50%"}, {scale:1.5, transformOrigin:"100% 50%", duration:2, ease:"power1.inOut", immediateRender:false}, 153.1);
+      tl.fromTo("#zw-s11_ask", {scale:1.5, transformOrigin:"100% 50%"}, {scale:1.5, transformOrigin:"100% 50%", duration:9.17, ease:"power1.inOut", immediateRender:false}, 155.1);
+      tl.fromTo("#lb-s11_ask-0", {opacity:0, y:14}, {opacity:1, y:0, duration:0.4, ease:"power2.out"}, 150.9);
+      tl.to("#lb-s11_ask-0", {opacity:0, duration:0.3}, 163.35);
+      tl.fromTo("#v-s12_letter", {opacity:0}, {opacity:1, duration:0.3, ease:"power1.out"}, 166.47);
+      tl.fromTo("#zw-s12_letter", {scale:1.0, transformOrigin:"42% 45%"}, {scale:1.0, transformOrigin:"42% 45%", duration:3, ease:"power1.inOut"}, 166.47);
+      tl.fromTo("#zw-s12_letter", {scale:1.0, transformOrigin:"42% 45%"}, {scale:1.22, transformOrigin:"42% 50%", duration:15.67, ease:"power1.inOut", immediateRender:false}, 169.47);
+      tl.fromTo("#lb-s12_letter-0", {opacity:0, y:14}, {opacity:1, y:0, duration:0.4, ease:"power2.out"}, 167.27);
+      tl.to("#lb-s12_letter-0", {opacity:0, duration:0.3}, 183.92);
+      tl.fromTo("#v-s13_catchup", {opacity:0}, {opacity:1, duration:0.3, ease:"power1.out"}, 185.14);
+      tl.fromTo("#zw-s13_catchup", {scale:1.0, transformOrigin:"42% 45%"}, {scale:1.0, transformOrigin:"42% 45%", duration:3.5, ease:"power1.inOut"}, 185.14);
+      tl.fromTo("#zw-s13_catchup", {scale:1.0, transformOrigin:"42% 45%"}, {scale:1.4, transformOrigin:"100% 50%", duration:2.5, ease:"power1.inOut", immediateRender:false}, 188.64);
+      tl.fromTo("#zw-s13_catchup", {scale:1.4, transformOrigin:"100% 50%"}, {scale:1.4, transformOrigin:"100% 50%", duration:6.47, ease:"power1.inOut", immediateRender:false}, 191.14);
+      tl.fromTo("#lb-s13_catchup-0", {opacity:0, y:14}, {opacity:1, y:0, duration:0.4, ease:"power2.out"}, 185.94);
+      tl.to("#lb-s13_catchup-0", {opacity:0, duration:0.3}, 196.59);
+      tl.fromTo("#v-s14_takeback", {opacity:0}, {opacity:1, duration:0.3, ease:"power1.out"}, 197.61);
+      tl.fromTo("#zw-s14_takeback", {scale:1.0, transformOrigin:"40% 50%"}, {scale:1.25, transformOrigin:"40% 55%", duration:12.2, ease:"power1.inOut"}, 197.61);
+      tl.fromTo("#zw-s14_takeback", {scale:1.25, transformOrigin:"40% 55%"}, {scale:1.2, transformOrigin:"50% 62%", duration:0.7, ease:"power1.inOut", immediateRender:false}, 209.81);
+      tl.fromTo("#zw-s14_takeback", {scale:1.2, transformOrigin:"50% 62%"}, {scale:1.3, transformOrigin:"50% 62%", duration:5.97, ease:"power1.inOut", immediateRender:false}, 210.51);
+      tl.fromTo("#lb-s14_takeback-0", {opacity:0, y:14}, {opacity:1, y:0, duration:0.4, ease:"power2.out"}, 198.41);
+      tl.to("#lb-s14_takeback-0", {opacity:0, duration:0.3}, 209.26);
+      tl.fromTo("#lb-s14_takeback-1", {opacity:0, y:14}, {opacity:1, y:0, duration:0.4, ease:"power2.out"}, 210.11);
+      tl.to("#lb-s14_takeback-1", {opacity:0, duration:0.3}, 215.56);
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>

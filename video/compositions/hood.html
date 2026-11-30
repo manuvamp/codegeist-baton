@@ -1,0 +1,48 @@
+<template>
+  <style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root { --ground: #0C1222; --ink: #F5F1E8; --amber: #F6A21E; --muted: #9AA7BD; }
+
+    #root { position:absolute; inset:0; background:var(--ground); font-family:Inter, sans-serif; color:var(--ink); overflow:hidden; }
+    .stage { position:absolute; inset:0; }
+    .mark { width:120px; height:120px; border-radius:28px; background:var(--amber); position:relative; flex:none; }
+    .mark:before { content:""; position:absolute; left:20px; top:54px; width:80px; height:14px; border-radius:7px; background:#fff; transform:rotate(-38deg); }
+    .mark:after { content:""; position:absolute; left:74px; top:26px; width:16px; height:16px; border-radius:50%; background:#1B1405; }
+    .glow { position:absolute; border-radius:50%; filter:blur(120px); opacity:0.5; }
+    
+    .glow.a { width:800px; height:800px; background:#2B5CE6; left:1300px; top:-300px; opacity:0.3; }
+    .h { position:absolute; left:192px; top:110px; font-size:44px; font-weight:700; color:var(--amber); letter-spacing:0.14em; text-transform:uppercase; }
+    .list { position:absolute; left:192px; top:210px; width:1536px; }
+    .r { display:flex; align-items:center; gap:50px; height:180px; border-bottom:1px solid #26314A; }
+    .big { width:330px; font-size:120px; font-weight:900; letter-spacing:-0.04em; color:var(--ink); text-align:right; }
+    .s { font-size:48px; font-weight:800; }
+    .d { font-size:30px; color:var(--muted); margin-top:8px; max-width:1000px; line-height:1.3; }
+
+  </style>
+  <div id="root" data-composition-id="hood" data-width="1920" data-height="1080">
+    <div class="stage" id="hood-stage">
+
+      <div class="glow a"></div>
+      <div class="h" id="hood-h">Under the hood</div>
+      <div class="list">
+        <div class="r" id="hood-r0"><div class="big">268</div><div class="txt"><div class="s">unit tests</div><div class="d">Gathering, risk ranking, cover suggestion and the recap are deterministic. Every risk point carries a reason.</div></div></div>
+        <div class="r" id="hood-r1"><div class="big">Rovo</div><div class="txt"><div class="s">agent with actions and a skill</div><div class="d">Actions read and save the draft; a reusable skill tells the agent how to write a state of play.</div></div></div>
+        <div class="r" id="hood-r2"><div class="big">6</div><div class="txt"><div class="s">read-only MCP tools</div><div class="d">Any MCP client can ask what is waiting on you, or for the brief on one issue.</div></div></div>
+        <div class="r" id="hood-r3"><div class="big">Forge</div><div class="txt"><div class="s">app: your data stays in Atlassian</div><div class="d">Baton runs on Atlassian and keeps its data there.</div></div></div>
+      </div>
+
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#hood-stage", {opacity:0}, {opacity:1, duration:0.35, ease:"power1.out"}, 0);
+
+    tl.fromTo("#hood-h", {opacity:0, x:-30}, {opacity:1, x:0, duration:0.5, ease:"power2.out"}, 0.5);
+    tl.fromTo("#hood-r0", {opacity:0, x:60}, {opacity:1, x:0, duration:0.6, ease:"power3.out"}, 3.0);
+    tl.fromTo("#hood-r1", {opacity:0, x:60}, {opacity:1, x:0, duration:0.6, ease:"power3.out"}, 8.6);
+    tl.fromTo("#hood-r2", {opacity:0, x:60}, {opacity:1, x:0, duration:0.6, ease:"power3.out"}, 11.6);
+    tl.fromTo("#hood-r3", {opacity:0, x:60}, {opacity:1, x:0, duration:0.6, ease:"power3.out"}, 13.3);
+
+    window.__timelines["hood"] = tl;
+  </script>
+</template>

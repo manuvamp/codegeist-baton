@@ -112,13 +112,15 @@ function Letter({ recap, h, ctx, onTakenBack }: { recap: Recap; h: Handover; ctx
   };
   const today = recap.generatedAt.slice(0, 10);
   const headline = recap.headline.replace(/^While you were out \([^)]*\):\s*/i, '');
+  const range = fmtRange(recap.period.start, recap.period.end, today);
+  const generated = fmtDate(recap.generatedAt, today);
   return (
     <>
       {error && <Banner onDismiss={() => setError(undefined)}>{error}</Banner>}
       <article className="letter" aria-labelledby="wb-title">
         <div className="dateline">
-          <span>While you were out · {fmtRange(recap.period.start, recap.period.end, today)}</span>
-          <span>{fmtDate(recap.generatedAt, today)}</span>
+          <span>While you were out · {range}</span>
+          {generated !== range && <span>{generated}</span>}
         </div>
         <h2 id="wb-title">Welcome back, {firstName(recap.owner)}.</h2>
         <p className="headline">

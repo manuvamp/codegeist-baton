@@ -132,3 +132,27 @@ describe('templateStateOfPlay is pure', () => {
     expect(item).toEqual(copy);
   });
 });
+
+describe('templateStateOfPlay: generic demo actor and one-user sites', () => {
+  const demoAsk = (who = 'a colleague') => {
+    const i = issue('A-1', { reporter: arjun }, [comment({ ...arjun, accountId: 'app-1', displayName: 'Baton', accountType: 'app' } as never, '2026-12-14T10:00:00.000Z', adf(`Demo: (on behalf of ${who}) `, manu, ' Can you confirm the date?'))]);
+    return i;
+  };
+
+  it('does not capitalise or possess a generic "a colleague (demo)" mid-sentence', () => {
+    const s = sop(demoAsk(), noDefault);
+    expect(s.waitingOn).toMatch(/^A colleague \(demo\) asked you on Dec 14: /);
+    expect(s.next).toBe('Answer the question from a colleague (demo), or ask Arjun Mehta to.');
+  });
+
+  it('keeps the possessive for a named demo colleague', () => {
+    expect(sop(demoAsk('Ryan Lee'), noDefault).next).toBe("Answer Ryan Lee (demo)'s question, or ask Arjun Mehta to.");
+  });
+
+  it('on a one-user site never says "pick someone"', () => {
+    const alone = { ...noDefault, alone: true };
+    expect(sop(issue('A-1', { reporter: null }), alone).next).toBe("Keep it moving yourself when you're back, or pick a cover later.");
+    expect(sop(issue('A-1', { reporter: null }), { ...alone, end: undefined }).next).toBe('Keep it moving yourself, or pick a cover later.');
+    expect(sop(issue('A-1', { duedate: '2026-12-10', reporter: null }), alone).next).toBe('Decide: move the due date, or finish it yourself.');
+  });
+});

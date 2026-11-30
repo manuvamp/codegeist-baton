@@ -21,6 +21,19 @@ export function demoLabel(who: string): string {
   return `${cap(who.trim())} (demo)`;
 }
 
+/** Label Baton puts on every demo issue. */
+export const DEMO_LABEL = 'baton-demo';
+
+/** The label of the generic demo actor, as demoLabel writes it when the comment is "on behalf of a colleague". */
+const GENERIC_ACTOR = /^A colleague \(demo\)/;
+
+/** A generic actor ("A colleague (demo)") written inside a sentence: "a colleague (demo)". Named actors are untouched. */
+export function midSentence(name: string): string {
+  return GENERIC_ACTOR.test(name) ? `a${name.slice(1)}` : name;
+}
+
+export const isGenericActor = (name: string | undefined): boolean => !!name && GENERIC_ACTOR.test(name);
+
 /** Texts of the mention nodes that point at one account ("@Manu Vamp"). */
 export function mentionTexts(body: AdfNode | string | null | undefined, accountId: string): string[] {
   const out: string[] = [];

@@ -428,3 +428,25 @@ describe('issueFacts: restricted comments', () => {
     expect(f.lastQuestion).toBeUndefined();
   });
 });
+
+describe('buildItems: demo data loaded', () => {
+  const demoCtx = { ...ctx, demo: { pageId: 'p-demo' } };
+  const demoIssue = issue('DEMO-1', { labels: ['baton-demo'] });
+  const other = issue('REAL-1');
+  const include = (c: typeof ctx, input: typeof empty) => Object.fromEntries(buildItems(input, c).map((i) => [i.id, i.include]));
+
+  it('starts only the demo issues and the demo page included', () => {
+    const demoPage = page('p-demo', { openFooterComments: 1 });
+    const otherPage = page('p-other', { openFooterComments: 1 });
+    const got = include(demoCtx, { ...empty, assigned: [demoIssue, other], pages: [demoPage, otherPage] });
+    expect(got['issue:DEMO-1']).toBe(true);
+    expect(got['issue:REAL-1']).toBe(false);
+    expect(got['page:p-demo']).toBe(true);
+    expect(got['page:p-other']).toBe(false);
+  });
+
+  it('includes everything when no demo set is loaded, or when no demo item was gathered', () => {
+    expect(include(ctx, { ...empty, assigned: [demoIssue, other] })).toEqual({ 'issue:DEMO-1': true, 'issue:REAL-1': true });
+    expect(include(demoCtx, { ...empty, assigned: [other] })).toEqual({ 'issue:REAL-1': true });
+  });
+});

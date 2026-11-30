@@ -28,6 +28,16 @@ describe('pass', () => {
     fakePassEndpoints();
   });
 
+  it('acts only on included items: a left-out issue and a left-out page get no write at all', async () => {
+    const base = draftHandover();
+    const { handlers } = await setup({ ...base, items: base.items.map((i) => (i.id === 'issue:PROJ-2' || i.id === 'page:55' ? { ...i, include: false } : i)) });
+    await handlers.pass({ id: 'h1' }, as(OWNER));
+    const writes = fake.log((c) => c.method !== 'GET');
+    expect(writes.some((w) => w.includes('PROJ-2'))).toBe(false);
+    expect(writes).not.toContain('user POST /wiki/api/v2/footer-comments');
+    expect(writes.some((w) => w.includes('PROJ-1'))).toBe(true);
+  });
+
   it('runs in the documented order: page, then per issue comment/assign/watch/property, then page comments', async () => {
     const { repo, handlers } = await setup();
     const h = (await handlers.pass({ id: 'h1' }, as(OWNER))) as Handover;

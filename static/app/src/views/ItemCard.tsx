@@ -5,7 +5,7 @@ import { CoverPicker, RiskChip, Segmented, SourceMarker, StatusLozenge, Toggle }
 
 const HOT = new Set(['waiting_on_you', 'overdue', 'due_while_away', 'approval_pending', 'blocking_others']);
 
-export function ItemCard({ item, today, ownerId, flash, onPatch, readOnly }: { item: WorkItem; today: string; ownerId?: string; flash?: boolean; onPatch: (p: ItemPatch) => void; readOnly?: boolean }) {
+export function ItemCard({ item, today, ownerId, flash, alone, onPatch, readOnly }: { item: WorkItem; today: string; ownerId?: string; flash?: boolean; alone?: boolean; onPatch: (p: ItemPatch) => void; readOnly?: boolean }) {
   const label = item.key ? `${item.key} ${item.title}` : item.title;
   const f = item.facts;
   const facts: string[] = [];
@@ -51,7 +51,11 @@ export function ItemCard({ item, today, ownerId, flash, onPatch, readOnly }: { i
 
       <StateOfPlayEditor item={item} readOnly={readOnly || !item.include} onSave={(sop) => onPatch({ id: item.id, stateOfPlay: sop })} />
 
-      {!readOnly && (
+      {!readOnly && alone && !item.cover && (
+        <div className="item-foot"><span className="muted small">No one else on this site to cover it</span></div>
+      )}
+
+      {!readOnly && !(alone && !item.cover) && (
         <div className="item-foot">
           <div style={{ display: 'flex', alignItems: 'center' }}>
             <span className="foot-label">Cover</span>

@@ -173,6 +173,8 @@ export function coverStateOfPlay(i: WorkItem, h: Pick<Handover, 'owner' | 'end'>
     let out = text;
     for (const [from, to] of swaps) out = out.split(from).join(to);
     if (q) out = out.split(`${q.by.displayName} asked you on `).join(`${q.by.displayName} asked ${owner} on `);
+    // Older lines read "Answer A colleague (demo)'s question"; a generic demo actor is not a name.
+    out = out.replace(/Answer A colleague \(demo\)'s question/g, 'Answer the question from a colleague (demo)');
     // Lines Rovo (or the owner) wrote often repeat the signal wording, so reword the owner-addressed phrases anywhere.
     return out
       .replace(/while you are away/gi, h.end ? 'during the handover' : `after ${owner} leaves`)

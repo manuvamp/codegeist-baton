@@ -318,6 +318,14 @@ export async function handle(name: string, p: Record<string, unknown>): Promise<
       h.start = String(p.start ?? h.start);
       h.end = p.end ? String(p.end) : h.reason === 'leaving' ? undefined : h.end;
       h.note = p.note ? String(p.note) : undefined;
+      if (noCover) {
+        // A one-user site with demo data loaded: the last two items are not demo items, so they start left out.
+        for (const it of h.items.filter((x) => x.kind === 'issue').slice(-2)) {
+          it.include = false;
+          it.facts = { ...it.facts, labels: [] };
+        }
+        h.demoOnly = true;
+      }
       state.handovers[h.id] = h;
       state.draftId = h.id;
       return clone(h);

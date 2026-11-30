@@ -15,6 +15,10 @@ export interface GatherContext {
   defaultCover?: Person;
   /** The seeded colleagues of Baton's demo data (DemoState.colleagues): lets a demo comment be credited to a real person. */
   demoColleagues?: Person[];
+  /** The owner's demo data is loaded and still present: items that are not demo items start left out. */
+  demo?: { pageId?: string };
+  /** The site has nobody besides the owner: no cover can be picked, so the template never says "pick someone". */
+  alone?: boolean;
 }
 
 const DAY = 86_400_000;

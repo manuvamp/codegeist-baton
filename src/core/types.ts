@@ -137,6 +137,8 @@ export interface Handover {
   defaultCover?: Person;
   spaceId?: string;
   status: HandoverStatus;
+  /** Set at gather time when the owner's own Baton demo data is loaded: only the demo items start included. */
+  demoOnly?: boolean;
   createdAt: ISODate;
   passedAt?: ISODate;
   passStartedAt?: ISODate; // set while a pass runs, cleared when it ends; a second pass within 60 s is refused

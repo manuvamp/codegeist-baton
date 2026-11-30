@@ -17,6 +17,8 @@ export interface GatherRequest {
   siteUrl: string;
   defaultCover?: Person;
   demoColleagues?: Person[];
+  demo?: { pageId?: string };
+  alone?: boolean;
 }
 
 export interface GatherOutput {
@@ -101,6 +103,8 @@ export async function gatherWork(req: GatherRequest): Promise<GatherOutput> {
     siteUrl: req.siteUrl,
     defaultCover: req.defaultCover,
     ...(req.demoColleagues?.length ? { demoColleagues: req.demoColleagues } : {}),
+    ...(req.demo ? { demo: req.demo } : {}),
+    ...(req.alone ? { alone: true } : {}),
   };
   const [assigned, waiting, due, approvals, pages] = await Promise.allSettled([
     jira.searchJql('user', JQL.assigned, { max: 100 }),

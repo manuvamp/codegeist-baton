@@ -2,7 +2,7 @@
 import { excerpt } from './adf';
 import { isRestrictedComment } from './ledger';
 import { suggestIssueCovers, suggestPageCovers } from './cover';
-import { mentionTexts, ownerNameVariants, viewComment } from './demo';
+import { DEMO_LABEL, mentionTexts, ownerNameVariants, viewComment } from './demo';
 import type { JiraChangeItem, JiraComment, JiraHistory, JiraIssue, RawPage } from './raw';
 import {
   blockLinks,
@@ -179,9 +179,17 @@ export function buildItems(input: GatherInput, ctx: GatherContext): WorkItem[] {
   const assignedKeys = new Set(input.assigned.map((i) => i.key));
   const approvalKeys = new Set(input.approvals.map((i) => i.key));
 
+  // With the owner's demo data loaded, only the demo issues and the demo page start included.
+  const demoIssue = (i: JiraIssue): boolean => (i.fields.labels ?? []).includes(DEMO_LABEL);
+  const demoPage = (p: RawPage): boolean => !!ctx.demo?.pageId && p.id === ctx.demo.pageId;
+  const demoOnly =
+    !!ctx.demo &&
+    ([...merged.values()].some((m) => demoIssue(m.issue)) || input.pages.some((p) => demoPage(p) && keepPage(p, ctx)));
+
   const items: WorkItem[] = [];
 
   for (const [key, { issue, sources }] of merged) {
+    const include = !demoOnly || demoIssue(issue);
     const inApprovals = approvalKeys.has(key);
     const isApprovalItem = inApprovals && !assignedKeys.has(key);
     const signals = issueSignals(issue, ctx, { approvalPending: inApprovals });
@@ -201,7 +209,7 @@ export function buildItems(input: GatherInput, ctx: GatherContext): WorkItem[] {
         risk,
         candidates: [],
         mode: 'none' as const,
-        include: true,
+        include,
       };
       items.push({ ...base, stateOfPlay: templateStateOfPlay(base, ctx) });
       continue;
@@ -231,7 +239,7 @@ export function buildItems(input: GatherInput, ctx: GatherContext): WorkItem[] {
       candidates,
       ...(cover ? { cover } : {}),
       mode,
-      include: true,
+      include,
     };
     items.push({ ...base, stateOfPlay: templateStateOfPlay(base, ctx) });
   }
@@ -255,7 +263,7 @@ export function buildItems(input: GatherInput, ctx: GatherContext): WorkItem[] {
       candidates,
       ...(cover ? { cover } : {}),
       mode: 'comment' as const,
-      include: true,
+      include: !demoOnly || demoPage(page),
     };
     items.push({ ...base, stateOfPlay: templateStateOfPlay(base, ctx) });
   }

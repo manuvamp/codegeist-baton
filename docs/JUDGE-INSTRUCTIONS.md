@@ -16,7 +16,7 @@ https://developer.atlassian.com/console/install/d6057963-94ba-4612-87e2-4b8c3ff3
 2. The dialog lists the products Baton installs on. On a site with Jira and Confluence both are ticked. On a site without Confluence only Jira is listed and the Confluence box stays unticked. That is expected: Baton works on Jira alone and, at the end, skips only the Confluence page.
 3. Accept the permissions and click **Install**. When the dialog shows "Installation successful" it does not close by itself and Install turns grey. Click **Cancel** (the only button left) to close it.
 
-Tested on the Forge demo site (Jira, Confluence and Rovo) and on a clean Jira-only site (no Confluence, no Rovo, one user). A clean site that also has Confluence was not tested separately. The clean-site run found wording problems on the no-Confluence and no-Rovo paths; they were fixed afterwards, and the clean site was not re-run after the fixes.
+Tested on the Forge demo site (Jira, Confluence and Rovo) and on a clean Jira-only site (no Confluence, no Rovo, one user). A clean site that also has Confluence was not tested separately. The first clean-site run found wording problems on the no-Confluence and no-Rovo paths; they were fixed, and the clean site was re-run after the fixes on Nov 30 (`docs/judge-run-3.md`): all three acts completed and every earlier issue was fixed.
 
 ## 2. Open Baton and load demo data (about 20 to 35 seconds)
 
@@ -29,10 +29,10 @@ Tested on the Forge demo site (Jira, Confluence and Rovo) and on a clean Jira-on
 
 1. Open the **Hand over** tab.
 2. **Why are you handing over?** **On leave** is selected.
-3. **Away from:** pick a date 3 days from today. **Back on:** pick a date 15 days from today. (Demo due dates are set around these dates, so a few items fall due while you are away.)
+3. **Away from** and **Back on:** the form pre-fills them (2 days from today and 17 days from today). You can keep them. (Demo due dates fall within that window, so a few items fall due while you are away.)
 4. **Default cover:** type a name and pick a colleague. Any user works, including one that is not in the demo. If you are the only user on the site, the form says so ("Nobody else on this site yet"): skip this field. With no cover Baton comments on your issues and records the state of play; nothing is reassigned.
 5. Optional: add a note, for example "Reachable on phone for P1 only."
-6. Click **Gather my work**. Gathering took 2.4 seconds on our demo site. Baton lists the 8 demo issues plus anything else assigned to you, ranked High, Medium, Low, each with chips that give the reason for its rank and, when other people exist on the site, a suggested cover with the reason ("Was assignee until ..."). Each item already has a state of play (from the template).
+6. Click **Gather my work**. Gathering took 2.4 seconds on our demo site. Baton lists the 8 demo issues plus anything else assigned to you, ranked High, Medium, Low, each with chips that give the reason for its rank and, when other people exist on the site, a suggested cover with the reason ("Was assignee until ..."). Each item already has a state of play (from the template). While demo data is loaded, only the demo items start included; a note above the list says so, and you can tick any other item to include it.
 7. Click **Write it with Rovo**. Baton opens Rovo chat with the Baton agent and a prepared prompt. The agent reads your draft, then Rovo shows a **"Please review"** card for the save action (Save state of play) with the text it wants to save. **You must click "Confirm selected"** for the lines to be saved; without the click nothing is written. After the click, the cards in Baton switch to **"Written by Rovo"** (a few seconds). On our demo site the whole step took about 40 seconds from the click to the updated cards.
    - Without Rovo: the button is replaced by a note, "Rovo is off on this site, so Baton wrote each state of play from a template." Edit any line if you like. Everything else works the same.
 8. Click **Preview page** to see the Confluence handover page (without Confluence the title says Baton will not create it). Click **Done**.

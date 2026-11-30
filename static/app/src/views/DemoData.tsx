@@ -22,6 +22,8 @@ function useDemo(onDone: () => void) {
   const [busy, setBusy] = useState<'load' | 'remove'>();
   const [msg, setMsg] = useState<Msg>();
   const [loaded, setLoaded] = useState<string>();
+  const [hasConfluence, setHasConfluence] = useState(false); // Confluence answers and has a space: the demo set includes a page
+  useEffect(() => { api.listSpaces().then((s) => setHasConfluence(s.length > 0)).catch(() => setHasConfluence(false)); }, []);
   useEffect(() => {
     api.listProjects()
       .then((p) => {
@@ -57,7 +59,7 @@ function useDemo(onDone: () => void) {
     }
   };
   const seconds = useElapsed(!!busy);
-  return { projects, key, setKey, busy, msg, loaded, run, seconds };
+  return { projects, key, setKey, busy, msg, loaded, run, seconds, hasConfluence };
 }
 
 /** What the wait is, how long it usually takes, and how long it has been. */
@@ -97,7 +99,7 @@ export function DemoPanel({ onClose, onDone }: { onClose: () => void; onDone: ()
       <div className="demo-panel-head">
         <div>
           <div style={{ fontWeight: 600 }}>Demo data</div>
-          <div className="muted small">Creates 8 issues labelled baton-demo and one page, assigned to you. Demo comments start with “Demo:”, so nothing pretends to be a real colleague.</div>
+          <div className="muted small">Creates 8 issues labelled baton-demo{d.hasConfluence ? ' and one page' : ''}, assigned to you. Demo comments start with “Demo:”, so nothing pretends to be a real colleague.</div>
         </div>
         <Button kind="subtle" size="sm" onClick={onClose} aria-label="Close demo data"><Icon.x /></Button>
       </div>

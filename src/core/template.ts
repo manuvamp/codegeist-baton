@@ -1,6 +1,7 @@
 // Template "state of play": three short plain lines, used when Rovo has not written them. Pure.
 // See docs/DESIGN.md "Template state of play".
 import { excerpt } from './adf';
+import { isGenericActor, midSentence } from './demo';
 import { dateOnly, daysBetween, fmtDate } from './signals';
 import type { GatherContext } from './signals';
 import type { Signal, SignalType, StateOfPlay, WorkItem } from './types';
@@ -95,6 +96,8 @@ function next(item: Omit<WorkItem, 'stateOfPlay'>, ctx: GatherContext): string {
   if (f.lastQuestion) {
     const asker = f.lastQuestion.by;
     const other = helperPerson && helperPerson.accountId !== asker.accountId ? helper : undefined;
+    // A generic demo actor reads badly with a possessive ("Answer A colleague (demo)'s question").
+    if (isGenericActor(asker.displayName)) return fit(`Answer the question from ${midSentence(asker.displayName)}${other ? `, or ask ${other} to` : ''}.`);
     return fit(`Answer ${asker.displayName}'s question${other ? `, or ask ${other} to` : ''}.`);
   }
   if (item.kind === 'page') {
@@ -103,7 +106,7 @@ function next(item: Omit<WorkItem, 'stateOfPlay'>, ctx: GatherContext): string {
   }
   const overdue = signal(item, 'overdue');
   if (overdue) {
-    return fit(helper ? `Decide: move the due date, or ask ${helper} to finish it.` : 'Decide: move the due date, or pick someone to finish it.');
+    return fit(helper ? `Decide: move the due date, or ask ${helper} to finish it.` : ctx.alone ? 'Decide: move the due date, or finish it yourself.' : 'Decide: move the due date, or pick someone to finish it.');
   }
   const due = signal(item, 'due_while_away') ?? signal(item, 'due_soon');
   if (due?.at) {
@@ -113,7 +116,10 @@ function next(item: Omit<WorkItem, 'stateOfPlay'>, ctx: GatherContext): string {
   if (f.blocks && f.blocks.length > 0) {
     return fit(helper ? `Tell ${helper} that ${f.blocks[0].key} is waiting on this.` : `Tell the owner of ${f.blocks[0].key} where this stands.`);
   }
-  return fit(helper ? `Ask ${helper} to keep it moving.` : 'Pick someone to keep it moving.');
+  if (helper) return fit(`Ask ${helper} to keep it moving.`);
+  // Nobody else on the site: there is no one to pick, so say what the owner can do.
+  if (ctx.alone) return ctx.end ? "Keep it moving yourself when you're back, or pick a cover later." : 'Keep it moving yourself, or pick a cover later.';
+  return 'Pick someone to keep it moving.';
 }
 
 export function templateStateOfPlay(item: Omit<WorkItem, 'stateOfPlay'>, ctx: GatherContext): StateOfPlay {

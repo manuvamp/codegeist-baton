@@ -5,7 +5,7 @@ import type { Handover, IssueBrief, ItemPatch, LedgerEntry, PassResult, Person, 
 import type { JiraIssue } from '../core/raw';
 import { adfMentions, adfToText, doc, excerpt, mention, p, t, type AdfDoc } from '../core/adf';
 import { dedupeEntries, readComment, tidyEntries, userToPerson } from '../core/ledger';
-import { demoPerson } from '../core/demo';
+import { DEMO_LABEL, demoPerson } from '../core/demo';
 import { findItemById } from '../core/ids';
 import { Repo, type DemoState } from '../core/repo';
 import { buildRecap } from '../core/recap';
@@ -19,7 +19,7 @@ import * as confluence from './confluence';
 import { gatherWork, JQL } from './gather';
 
 export const AGENT_KEY = 'baton-agent';
-export const DEMO_LABEL = 'baton-demo';
+export { DEMO_LABEL };
 
 export interface Caller {
   accountId: string;
@@ -181,8 +181,18 @@ export async function gatherHandover(deps: Deps, caller: Caller, payload: Gather
   const now = deps.clock();
   const siteUrl = await siteUrlFor(caller);
 
-  const demoColleagues = (await soft(deps.repo.getDemo(), undefined))?.colleagues;
-  const { items, sourceStatus } = await gatherWork({ owner: me, start, end, today: todayUTC(now), now: iso(now), siteUrl, defaultCover, demoColleagues });
+  const demoState = await soft(deps.repo.getDemo(), undefined);
+  const demoColleagues = demoState?.colleagues;
+  // The owner's own demo set, still on the site: only its items start included (the pass acts on included items only).
+  const ownDemo = !!demoState && demoState.createdBy === me.accountId && (demoState.issueKeys.length > 0 || !!demoState.pageId);
+  // Nobody else on the site: no cover can be picked, so the template does not tell the owner to pick one.
+  const alone = !defaultCover && (await soft(jira.searchUsers('user', '', 11).then((p) => !p.some((x) => x.accountId !== me.accountId)), false));
+  const { items, sourceStatus } = await gatherWork({
+    owner: me, start, end, today: todayUTC(now), now: iso(now), siteUrl, defaultCover, demoColleagues,
+    ...(ownDemo ? { demo: { pageId: demoState?.pageId } } : {}),
+    ...(alone ? { alone: true } : {}),
+  });
+  const demoOnly = ownDemo && items.some((i) => !i.include);
 
   const idx = await deps.repo.getOwnerIndex(me.accountId);
   if (idx.draftId) {
@@ -198,6 +208,7 @@ export async function gatherHandover(deps: Deps, caller: Caller, payload: Gather
     ...(payload.note ? { note: String(payload.note).slice(0, 500) } : {}),
     ...(defaultCover ? { defaultCover } : {}),
     status: 'draft',
+    ...(demoOnly ? { demoOnly: true } : {}),
     createdAt: iso(now),
     items,
     sourceStatus,

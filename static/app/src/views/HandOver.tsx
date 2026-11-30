@@ -127,6 +127,7 @@ function HandoverForm({ ctx, onGathered, onDemoDone }: { ctx: AppContext; onGath
 }
 
 // ---------------------------------------------------------------- results
+export const DEMO_ONLY_NOTE = 'Demo data is loaded, so only the demo items are included. Tick any other item to include it.';
 const GROUPS: { level: RiskLevel; title: string; hint: string }[] = [
   { level: 'high', title: 'High risk', hint: 'Sort these before you go' },
   { level: 'medium', title: 'Medium risk', hint: 'Your cover will need these' },
@@ -153,6 +154,8 @@ function Results({ h, ctx, onChange: onChangeProp }: { h: Handover; ctx: AppCont
     api.listSpaces().then((spaces) => setConfluence({ spaces, failed: false })).catch(() => setConfluence({ failed: true }));
   }, []);
   const noConfluence = !h.spaceId && (confluence.failed || (confluence.spaces !== undefined && confluence.spaces.length === 0));
+  const [alone, setAlone] = useState(false); // the people search finds nobody besides you: no cover to pick
+  useEffect(() => { void api.searchUsers('').then((r) => setAlone(r.length === 0)).catch(() => undefined); }, []);
 
   const work = h.items.filter((i) => i.kind !== 'approval');
   const approvals = h.items.filter((i) => i.kind === 'approval');
@@ -255,6 +258,8 @@ function Results({ h, ctx, onChange: onChangeProp }: { h: Handover; ctx: AppCont
 
       {error && <Banner onDismiss={() => setError(undefined)}>{error}</Banner>}
 
+      {h.demoOnly && <p className="source-note"><Icon.info /> {DEMO_ONLY_NOTE}</p>}
+
       <div className="toolbar">
         {rovoOn === null ? null : rovoOn ? (
           polling ? (
@@ -281,7 +286,7 @@ function Results({ h, ctx, onChange: onChangeProp }: { h: Handover; ctx: AppCont
               <span className="muted">{list.length} · {g.hint}</span>
             </div>
             <div className="items">
-              {list.map((it) => <ItemCard key={it.id} item={it} today={ctx.today} ownerId={h.owner.accountId} flash={flash.has(it.id)} onPatch={patch} />)}
+              {list.map((it) => <ItemCard key={it.id} item={it} today={ctx.today} ownerId={h.owner.accountId} flash={flash.has(it.id)} alone={alone} onPatch={patch} />)}
             </div>
           </section>
         );
@@ -401,7 +406,7 @@ function PassModal({ h, spaces, spacesFailed, onClose, onPassed }: { h: Handover
         {plan.map((p, i) => (
           <li key={i}><span className="ic">{p.icon}</span><span style={{ flex: 1 }}>{p.text}</span></li>
         ))}
-        <li className="notice"><span className="ic"><Icon.mail /></span><span>Jira will also send its usual assignment emails.</span></li>
+        {willAssign(h) && <li className="notice"><span className="ic"><Icon.mail /></span><span>Jira will also send its usual assignment emails.</span></li>}
       </ul>
       {!noConfluence && <div className="field">
         <label htmlFor="space">Confluence space for the page</label>
@@ -417,6 +422,11 @@ function PassModal({ h, spaces, spacesFailed, onClose, onPassed }: { h: Handover
       <p className="muted small" style={{ marginBottom: 0 }}>{coverMentionLine(h, noConfluence)}</p>
     </Modal>
   );
+}
+
+/** At least one included issue will be assigned to a cover (only then does Jira send assignment emails). */
+function willAssign(h: Handover): boolean {
+  return h.items.some((i) => i.include && i.kind === 'issue' && i.mode === 'assign' && !!i.cover);
 }
 
 function coverMentionLine(h: Handover, noConfluence: boolean) {

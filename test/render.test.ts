@@ -229,6 +229,11 @@ describe('written for the cover, not the owner', () => {
     expect(html).not.toContain('asked you something');
   });
 
+  it("rewrites an older 'Answer A colleague (demo)'s question' line for the cover", () => {
+    const old = { ...realPay12, stateOfPlay: { ...realPay12.stateOfPlay, next: "Answer A colleague (demo)'s question." } };
+    expect(coverStateOfPlay(old, h, TODAY).next).toBe('Answer the question from a colleague (demo).');
+  });
+
   it('rewords the template lines that address the owner, and leaves the rest alone', () => {
     expect(coverStateOfPlay(realPay12, h, TODAY)).toEqual({
       stands: 'In progress. Last update 2 days ago by Arjun. Due Dec 27, during the handover.',

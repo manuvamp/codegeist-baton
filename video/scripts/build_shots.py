@@ -29,7 +29,12 @@ SCENES = {
 # still scene: last frame of the 1 s list capture held for N seconds
 STILLS = {"s01_list": ("c10-list", 14.0)}
 
-VF = "crop=1280:704:0:0,scale=1920:1080:flags=lanczos,fps=30,format=yuv420p"
+# The footage window is 1920x964 (a 116 px caption band sits below it): crop the source to 1280x642 (drops the bottom 62 px).
+VF = "crop=1280:642:0:0,scale=1920:964:flags=lanczos,fps=30,format=yuv420p"
+# Scenes on the plain white Baton page: paint out the Jira page title "Baton" and the "Expand sidebar" tooltip at the
+# top-left of the source, so a zoom or pan never leaves a half-cut word at the frame edge.
+BOX = {"s03_load", "s04_form", "s05_cards", "s06_rovo", "s09_sim", "s12_letter", "s13_catchup"}
+BOXF = "drawbox=x=0:y=46:w=170:h=78:color=white:t=fill,"
 
 
 def run(args):
@@ -44,7 +49,7 @@ def build_scene(name, segs, hold):
     parts = []
     for i, (clip, a, b, sp) in enumerate(segs):
         p = tmp / f"p{i}.mp4"
-        vf = f"{VF.split(',fps')[0]},setpts=(PTS-STARTPTS)/{sp},fps=30,format=yuv420p"
+        vf = f"{BOXF if name in BOX else ''}{VF.split(',fps')[0]},setpts=(PTS-STARTPTS)/{sp},fps=30,format=yuv420p"
         run(["ffmpeg", "-v", "error", "-y", "-ss", str(a), "-to", str(b), "-i", str(CAP / f"{clip}.webm"),
              "-vf", vf, "-an", "-c:v", "libx264", "-crf", "17", "-preset", "fast", str(p)])
         parts.append(p)

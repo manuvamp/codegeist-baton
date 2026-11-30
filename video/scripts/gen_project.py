@@ -15,15 +15,15 @@ GROUND, INK, AMBER, MUTED = "#0C1222", "#F5F1E8", "#F6A21E", "#9AA7BD"
 
 # per footage scene: zoom keys (t_rel, scale, origin_x%, origin_y%), labels (t_rel, dur, text)
 ZOOM = {
-    "s01_list":    [(0, 1.0, 30, 42), (13.4, 1.14, 30, 42)],
+    "s01_list":    [(0, 1.0, 0, 20), (13.4, 1.12, 0, 20)],
     "s03_load":    [(0, 1.0, 45, 45), (5, 1.0, 45, 45), (9, 1.22, 45, 48), (13.77, 1.22, 45, 48)],
     "s04_form":    [(0, 1.05, 45, 55), (12.6, 1.18, 45, 55)],
     "s05_cards":   [(0, 1.0, 40, 40), (3, 1.0, 40, 40), (6, 1.26, 40, 42), (12.5, 1.26, 40, 45)],
     "s06_rovo":    [(0, 1.0, 50, 45), (3, 1.0, 50, 45), (5.5, 1.3, 100, 45), (10.5, 1.3, 100, 50), (12, 1.45, 100, 58), (17.5, 1.45, 100, 58), (19.5, 1.2, 38, 42), (25, 1.3, 38, 45)],
     "s07_pass":    [(0, 1.0, 38, 40), (5.5, 1.18, 38, 45), (6.5, 1.28, 40, 52), (14.5, 1.28, 40, 52), (16, 1.0, 40, 40), (20.1, 1.18, 40, 45)],
-    "s08_page":    [(0, 1.0, 50, 40), (5.8, 1.12, 50, 45), (6.4, 1.3, 5, 62), (11.5, 1.35, 5, 62)],
+    "s08_page":    [(0, 1.0, 50, 40), (5.8, 1.12, 50, 45), (6.4, 1.3, 0, 62), (11.5, 1.35, 0, 62)],
     "s09_sim":     [(0, 1.0, 45, 50), (1.0, 1.0, 45, 50), (3.5, 1.5, 45, 50), (15.5, 1.5, 45, 50)],
-    "s10_panel":   [(0, 1.0, 30, 55), (4, 1.0, 30, 55), (7, 1.4, 30, 60), (10.5, 1.4, 30, 60)],
+    "s10_panel":   [(0, 1.0, 0, 55), (4, 1.0, 0, 55), (7, 1.4, 0, 60), (10.5, 1.4, 0, 60)],
     "s11_ask":     [(0, 1.0, 50, 50), (3, 1.0, 50, 50), (5, 1.5, 100, 50), (14.17, 1.5, 100, 50)],
     "s12_letter":  [(0, 1.0, 42, 45), (3, 1.0, 42, 45), (18.67, 1.22, 42, 50)],
     "s13_catchup": [(0, 1.0, 42, 45), (3.5, 1.0, 42, 45), (6, 1.4, 100, 50), (12.47, 1.4, 100, 50)],
@@ -65,7 +65,7 @@ CSS_BASE = f"""
 """
 
 # ---------------------------------------------------------------- index.html
-vids, wraps = [], []
+vids, foot = [], []
 tl_js = []
 z = 1
 for s in scenes:
@@ -74,7 +74,7 @@ for s in scenes:
         continue
     z += 1
     st, du = s["start"], s["dur"]
-    vids.append(f"""
+    foot.append(f"""
     <div id="zw-{sid}" class="zoomwrap" style="z-index:{z}">
       <video id="v-{sid}" class="clip" src="assets/shots/{sid}.mp4" muted playsinline
         data-start="{st}" data-duration="{du}" data-track-index="1"></video>
@@ -94,14 +94,14 @@ for s in scenes:
     for i, (lt, ld, text) in enumerate(LABELS.get(sid, [])):
         lid = f"lb-{sid}-{i}"
         vids.append(f"""
-    <div id="{lid}" class="clip label" data-start="{round(st+lt,3)}" data-duration="{ld}" data-track-index="3" style="z-index:30"><i></i><span>{text}</span></div>""")
+    <div id="{lid}" class="clip label" data-start="{round(st+lt,3)}" data-duration="{ld}" data-track-index="3" style="z-index:36"><i></i><span>{text}</span></div>""")
         tl_js.append(f'tl.fromTo("#{lid}", {{opacity:0, y:14}}, {{opacity:1, y:0, duration:0.4, ease:"power2.out"}}, {round(st+lt,3)});')
         tl_js.append(f'tl.to("#{lid}", {{opacity:0, duration:0.3}}, {round(st+lt+ld-0.35,3)});')
     for i, (tt, td, sp) in enumerate(speed_tags(sid)):
         tid = f"sp-{sid}-{i}"
         label = f"{sp:g}x" if sp == int(sp) else f"{sp:g}x"
         vids.append(f"""
-    <div id="{tid}" class="clip speed" data-start="{round(st+tt,3)}" data-duration="{td}" data-track-index="4" style="z-index:31">{label} speed-up</div>""")
+    <div id="{tid}" class="clip speed" data-start="{round(st+tt,3)}" data-duration="{td}" data-track-index="4" style="z-index:37">{label} speed-up</div>""")
 
 hosts = []
 for s in scenes:
@@ -122,18 +122,29 @@ index = f"""<!doctype html>
     <style>{CSS_BASE}
       html, body {{ width:1920px; height:1080px; overflow:hidden; background:var(--ground); font-family:Inter, sans-serif; }}
       #root {{ position:relative; width:1920px; height:1080px; overflow:hidden; background:var(--ground); }}
-      .zoomwrap {{ position:absolute; left:0; top:0; width:1920px; height:1080px; }}
-      .zoomwrap video {{ position:absolute; left:0; top:0; width:1920px; height:1080px; object-fit:fill; }}
-      .label {{ position:absolute; left:192px; bottom:112px; display:flex; align-items:center; gap:16px;
-        background:rgba(12,18,34,0.92); color:var(--ink); padding:16px 28px 16px 20px; border-radius:14px;
-        font-size:34px; font-weight:600; letter-spacing:-0.01em; box-shadow:0 10px 30px rgba(0,0,0,0.28); }}
-      .label i {{ width:14px; height:14px; border-radius:50%; background:var(--amber); display:block; flex:none; }}
-      .speed {{ position:absolute; right:192px; bottom:122px; background:var(--amber); color:#1B1405; font-weight:800;
+      /* the footage lives in a 1920x964 window; captions sit in the solid band below it, so they never cover the UI */
+      #footage {{ position:absolute; left:0; top:0; width:1920px; height:964px; overflow:hidden; background:#fff; z-index:1; }}
+      #band {{ position:absolute; left:0; top:964px; width:1920px; height:116px; background:var(--ground); border-top:4px solid var(--amber); z-index:35; }}
+      /* soft white edge on all four sides of the footage window: a pan or zoom never leaves a half-cut word at the frame edge */
+      #edgefade {{ position:absolute; left:0; top:0; width:1920px; height:964px; z-index:100; pointer-events:none;
+        background:
+          linear-gradient(to right, #fff 0, rgba(255,255,255,0) 90px, rgba(255,255,255,0) calc(100% - 90px), #fff 100%),
+          linear-gradient(to bottom, #fff 0, rgba(255,255,255,0) 30px, rgba(255,255,255,0) calc(100% - 56px), #fff 100%); }}
+      .zoomwrap {{ position:absolute; left:0; top:0; width:1920px; height:964px; }}
+      .zoomwrap video {{ position:absolute; left:0; top:0; width:1920px; height:964px; object-fit:fill; }}
+      .label {{ position:absolute; left:192px; top:984px; height:64px; display:flex; align-items:center; gap:18px;
+        color:var(--ink); font-size:38px; font-weight:600; letter-spacing:-0.01em; }}
+      .label i {{ width:16px; height:16px; border-radius:50%; background:var(--amber); display:block; flex:none; }}
+      .speed {{ position:absolute; right:192px; top:990px; background:var(--amber); color:#1B1405; font-weight:800;
         font-size:28px; padding:8px 18px; border-radius:999px; letter-spacing:0.01em; }}
     </style>
   </head>
   <body>
     <div id="root" data-composition-id="main" data-start="0" data-duration="{TOTAL}" data-width="1920" data-height="1080">
+      <div id="footage">{''.join(foot)}
+        <div id="edgefade" data-layout-ignore></div>
+      </div>
+      <div id="band"></div>
 {''.join(vids)}
 {''.join(hosts)}
       <audio id="mix" src="assets/mix.m4a" data-start="0" data-duration="{TOTAL}" data-volume="1"></audio>
@@ -282,7 +293,7 @@ scene_file("terminal", dur["terminal"], """
 
 # hood
 rows = [
-    ("268", "unit tests", "Gathering, risk ranking, cover suggestion and the recap are deterministic. Every risk point carries a reason.", 3.0),
+    ("303", "unit tests", "Gathering, risk ranking, cover suggestion and the recap are deterministic. Every risk point carries a reason.", 3.0),
     ("Rovo", "agent with actions and a skill", "Actions read and save the draft; a reusable skill tells the agent how to write a state of play.", 8.6),
     ("6", "read-only MCP tools", "Any MCP client can ask what is waiting on you, or for the brief on one issue.", 11.6),
     ("Forge", "app: your data stays in Atlassian", "Baton runs on Atlassian and keeps its data there.", 13.3),

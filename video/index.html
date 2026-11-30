@@ -11,106 +11,117 @@
 
       html, body { width:1920px; height:1080px; overflow:hidden; background:var(--ground); font-family:Inter, sans-serif; }
       #root { position:relative; width:1920px; height:1080px; overflow:hidden; background:var(--ground); }
-      .zoomwrap { position:absolute; left:0; top:0; width:1920px; height:1080px; }
-      .zoomwrap video { position:absolute; left:0; top:0; width:1920px; height:1080px; object-fit:fill; }
-      .label { position:absolute; left:192px; bottom:112px; display:flex; align-items:center; gap:16px;
-        background:rgba(12,18,34,0.92); color:var(--ink); padding:16px 28px 16px 20px; border-radius:14px;
-        font-size:34px; font-weight:600; letter-spacing:-0.01em; box-shadow:0 10px 30px rgba(0,0,0,0.28); }
-      .label i { width:14px; height:14px; border-radius:50%; background:var(--amber); display:block; flex:none; }
-      .speed { position:absolute; right:192px; bottom:122px; background:var(--amber); color:#1B1405; font-weight:800;
+      /* the footage lives in a 1920x964 window; captions sit in the solid band below it, so they never cover the UI */
+      #footage { position:absolute; left:0; top:0; width:1920px; height:964px; overflow:hidden; background:#fff; z-index:1; }
+      #band { position:absolute; left:0; top:964px; width:1920px; height:116px; background:var(--ground); border-top:4px solid var(--amber); z-index:35; }
+      /* soft white edge on all four sides of the footage window: a pan or zoom never leaves a half-cut word at the frame edge */
+      #edgefade { position:absolute; left:0; top:0; width:1920px; height:964px; z-index:100; pointer-events:none;
+        background:
+          linear-gradient(to right, #fff 0, rgba(255,255,255,0) 90px, rgba(255,255,255,0) calc(100% - 90px), #fff 100%),
+          linear-gradient(to bottom, #fff 0, rgba(255,255,255,0) 30px, rgba(255,255,255,0) calc(100% - 56px), #fff 100%); }
+      .zoomwrap { position:absolute; left:0; top:0; width:1920px; height:964px; }
+      .zoomwrap video { position:absolute; left:0; top:0; width:1920px; height:964px; object-fit:fill; }
+      .label { position:absolute; left:192px; top:984px; height:64px; display:flex; align-items:center; gap:18px;
+        color:var(--ink); font-size:38px; font-weight:600; letter-spacing:-0.01em; }
+      .label i { width:16px; height:16px; border-radius:50%; background:var(--amber); display:block; flex:none; }
+      .speed { position:absolute; right:192px; top:990px; background:var(--amber); color:#1B1405; font-weight:800;
         font-size:28px; padding:8px 18px; border-radius:999px; letter-spacing:0.01em; }
     </style>
   </head>
   <body>
-    <div id="root" data-composition-id="main" data-start="0" data-duration="257.78" data-width="1920" data-height="1080">
-
+    <div id="root" data-composition-id="main" data-start="0" data-duration="258.18" data-width="1920" data-height="1080">
+      <div id="footage">
     <div id="zw-s01_list" class="zoomwrap" style="z-index:2">
       <video id="v-s01_list" class="clip" src="assets/shots/s01_list.mp4" muted playsinline
         data-start="0.0" data-duration="13.4" data-track-index="1"></video>
     </div>
-    <div id="lb-s01_list-0" class="clip label" data-start="3.5" data-duration="7" data-track-index="3" style="z-index:30"><i></i><span>A pile of tickets, a new owner, no context</span></div>
     <div id="zw-s03_load" class="zoomwrap" style="z-index:3">
       <video id="v-s03_load" class="clip" src="assets/shots/s03_load.mp4" muted playsinline
         data-start="26.4" data-duration="13.77" data-track-index="1"></video>
     </div>
-    <div id="lb-s03_load-0" class="clip label" data-start="27.4" data-duration="11.5" data-track-index="3" style="z-index:30"><i></i><span>Demo data: 8 issues and a Confluence page</span></div>
-    <div id="sp-s03_load-0" class="clip speed" data-start="27.9" data-duration="3.9" data-track-index="4" style="z-index:31">5x speed-up</div>
     <div id="zw-s04_form" class="zoomwrap" style="z-index:4">
       <video id="v-s04_form" class="clip" src="assets/shots/s04_form.mp4" muted playsinline
         data-start="40.17" data-duration="12.63" data-track-index="1"></video>
     </div>
-    <div id="lb-s04_form-0" class="clip label" data-start="40.97" data-duration="10.8" data-track-index="3" style="z-index:30"><i></i><span>Hand over: dates, a default cover, a note</span></div>
-    <div id="sp-s04_form-0" class="clip speed" data-start="40.17" data-duration="12.14" data-track-index="4" style="z-index:31">2.8x speed-up</div>
     <div id="zw-s05_cards" class="zoomwrap" style="z-index:5">
       <video id="v-s05_cards" class="clip" src="assets/shots/s05_cards.mp4" muted playsinline
         data-start="52.8" data-duration="12.5" data-track-index="1"></video>
     </div>
-    <div id="lb-s05_cards-0" class="clip label" data-start="53.6" data-duration="10.8" data-track-index="3" style="z-index:30"><i></i><span>Ranked by risk, every point with a reason</span></div>
-    <div id="sp-s05_cards-0" class="clip speed" data-start="52.8" data-duration="12.0" data-track-index="4" style="z-index:31">2.5x speed-up</div>
     <div id="zw-s06_rovo" class="zoomwrap" style="z-index:6">
       <video id="v-s06_rovo" class="clip" src="assets/shots/s06_rovo.mp4" muted playsinline
         data-start="65.3" data-duration="25.0" data-track-index="1"></video>
     </div>
-    <div id="lb-s06_rovo-0" class="clip label" data-start="66.5" data-duration="21" data-track-index="3" style="z-index:30"><i></i><span>Rovo writes the state of play. You confirm what it saves.</span></div>
-    <div id="sp-s06_rovo-0" class="clip speed" data-start="72.3" data-duration="3.5" data-track-index="4" style="z-index:31">6x speed-up</div>
-    <div id="sp-s06_rovo-1" class="clip speed" data-start="75.8" data-duration="8.0" data-track-index="4" style="z-index:31">2x speed-up</div>
-    <div id="sp-s06_rovo-2" class="clip speed" data-start="83.8" data-duration="6.0" data-track-index="4" style="z-index:31">3x speed-up</div>
     <div id="zw-s07_pass" class="zoomwrap" style="z-index:7">
       <video id="v-s07_pass" class="clip" src="assets/shots/s07_pass.mp4" muted playsinline
         data-start="90.3" data-duration="20.1" data-track-index="1"></video>
     </div>
-    <div id="lb-s07_pass-0" class="clip label" data-start="91.1" data-duration="17.5" data-track-index="3" style="z-index:30"><i></i><span>Preview the page, then an exact list of what will change</span></div>
-    <div id="sp-s07_pass-0" class="clip speed" data-start="90.3" data-duration="5.71" data-track-index="4" style="z-index:31">3.5x speed-up</div>
-    <div id="sp-s07_pass-1" class="clip speed" data-start="96.01" data-duration="7.33" data-track-index="4" style="z-index:31">1.5x speed-up</div>
-    <div id="sp-s07_pass-2" class="clip speed" data-start="103.35" data-duration="2.25" data-track-index="4" style="z-index:31">4x speed-up</div>
-    <div id="sp-s07_pass-3" class="clip speed" data-start="105.6" data-duration="4.0" data-track-index="4" style="z-index:31">1.5x speed-up</div>
     <div id="zw-s08_page" class="zoomwrap" style="z-index:8">
       <video id="v-s08_page" class="clip" src="assets/shots/s08_page.mp4" muted playsinline
         data-start="110.4" data-duration="11.5" data-track-index="1"></video>
     </div>
-    <div id="lb-s08_page-0" class="clip label" data-start="111.0" data-duration="5.0" data-track-index="3" style="z-index:30"><i></i><span>The Confluence handover page</span></div>
-    <div id="lb-s08_page-1" class="clip label" data-start="116.6" data-duration="5.0" data-track-index="3" style="z-index:30"><i></i><span>A comment on every handed-over issue</span></div>
-    <div id="sp-s08_page-0" class="clip speed" data-start="110.4" data-duration="6.0" data-track-index="4" style="z-index:31">2.5x speed-up</div>
     <div id="zw-s09_sim" class="zoomwrap" style="z-index:9">
       <video id="v-s09_sim" class="clip" src="assets/shots/s09_sim.mp4" muted playsinline
         data-start="124.1" data-duration="15.5" data-track-index="1"></video>
     </div>
-    <div id="lb-s09_sim-0" class="clip label" data-start="124.9" data-duration="14" data-track-index="3" style="z-index:30"><i></i><span>Demo button: fast-forwards the time away</span></div>
     <div id="zw-s10_panel" class="zoomwrap" style="z-index:10">
       <video id="v-s10_panel" class="clip" src="assets/shots/s10_panel.mp4" muted playsinline
         data-start="139.6" data-duration="10.5" data-track-index="1"></video>
     </div>
-    <div id="lb-s10_panel-0" class="clip label" data-start="140.4" data-duration="9" data-track-index="3" style="z-index:30"><i></i><span>Baton handover panel on the issue</span></div>
-    <div id="sp-s10_panel-0" class="clip speed" data-start="139.6" data-duration="7.0" data-track-index="4" style="z-index:31">2x speed-up</div>
     <div id="zw-s11_ask" class="zoomwrap" style="z-index:11">
       <video id="v-s11_ask" class="clip" src="assets/shots/s11_ask.mp4" muted playsinline
         data-start="150.1" data-duration="14.17" data-track-index="1"></video>
     </div>
-    <div id="lb-s11_ask-0" class="clip label" data-start="150.9" data-duration="12.8" data-track-index="3" style="z-index:30"><i></i><span>Ask Baton about this issue (the Rovo agent)</span></div>
-    <div id="sp-s11_ask-0" class="clip speed" data-start="153.18" data-duration="2.6" data-track-index="4" style="z-index:31">5x speed-up</div>
-    <div id="sp-s11_ask-1" class="clip speed" data-start="155.78" data-duration="8.0" data-track-index="4" style="z-index:31">2.5x speed-up</div>
     <div id="zw-s12_letter" class="zoomwrap" style="z-index:12">
       <video id="v-s12_letter" class="clip" src="assets/shots/s12_letter.mp4" muted playsinline
         data-start="166.47" data-duration="18.67" data-track-index="1"></video>
     </div>
-    <div id="lb-s12_letter-0" class="clip label" data-start="167.27" data-duration="17" data-track-index="3" style="z-index:30"><i></i><span>Welcome back: what is waiting on you comes first</span></div>
-    <div id="sp-s12_letter-0" class="clip speed" data-start="166.47" data-duration="18.18" data-track-index="4" style="z-index:31">2.2x speed-up</div>
     <div id="zw-s13_catchup" class="zoomwrap" style="z-index:13">
       <video id="v-s13_catchup" class="clip" src="assets/shots/s13_catchup.mp4" muted playsinline
         data-start="185.14" data-duration="12.47" data-track-index="1"></video>
     </div>
-    <div id="lb-s13_catchup-0" class="clip label" data-start="185.94" data-duration="11" data-track-index="3" style="z-index:30"><i></i><span>Catch me up with Rovo</span></div>
-    <div id="sp-s13_catchup-0" class="clip speed" data-start="185.14" data-duration="3.33" data-track-index="4" style="z-index:31">1.5x speed-up</div>
-    <div id="sp-s13_catchup-1" class="clip speed" data-start="188.47" data-duration="2.33" data-track-index="4" style="z-index:31">3x speed-up</div>
-    <div id="sp-s13_catchup-2" class="clip speed" data-start="190.81" data-duration="6.29" data-track-index="4" style="z-index:31">3.5x speed-up</div>
     <div id="zw-s14_takeback" class="zoomwrap" style="z-index:14">
       <video id="v-s14_takeback" class="clip" src="assets/shots/s14_takeback.mp4" muted playsinline
         data-start="197.61" data-duration="18.87" data-track-index="1"></video>
     </div>
-    <div id="lb-s14_takeback-0" class="clip label" data-start="198.41" data-duration="11.2" data-track-index="3" style="z-index:30"><i></i><span>Take my work back: a plan first, then one click</span></div>
-    <div id="lb-s14_takeback-1" class="clip label" data-start="210.11" data-duration="5.8" data-track-index="3" style="z-index:30"><i></i><span>The Confluence page now says Returned</span></div>
-    <div id="sp-s14_takeback-0" class="clip speed" data-start="197.61" data-duration="12.17" data-track-index="4" style="z-index:31">2.3x speed-up</div>
-    <div id="sp-s14_takeback-1" class="clip speed" data-start="209.78" data-duration="5.91" data-track-index="4" style="z-index:31">2.2x speed-up</div>
+        <div id="edgefade" data-layout-ignore></div>
+      </div>
+      <div id="band"></div>
+
+    <div id="lb-s01_list-0" class="clip label" data-start="3.5" data-duration="7" data-track-index="3" style="z-index:36"><i></i><span>A pile of tickets, a new owner, no context</span></div>
+    <div id="lb-s03_load-0" class="clip label" data-start="27.4" data-duration="11.5" data-track-index="3" style="z-index:36"><i></i><span>Demo data: 8 issues and a Confluence page</span></div>
+    <div id="sp-s03_load-0" class="clip speed" data-start="27.9" data-duration="3.9" data-track-index="4" style="z-index:37">5x speed-up</div>
+    <div id="lb-s04_form-0" class="clip label" data-start="40.97" data-duration="10.8" data-track-index="3" style="z-index:36"><i></i><span>Hand over: dates, a default cover, a note</span></div>
+    <div id="sp-s04_form-0" class="clip speed" data-start="40.17" data-duration="12.14" data-track-index="4" style="z-index:37">2.8x speed-up</div>
+    <div id="lb-s05_cards-0" class="clip label" data-start="53.6" data-duration="10.8" data-track-index="3" style="z-index:36"><i></i><span>Ranked by risk, every point with a reason</span></div>
+    <div id="sp-s05_cards-0" class="clip speed" data-start="52.8" data-duration="12.0" data-track-index="4" style="z-index:37">2.5x speed-up</div>
+    <div id="lb-s06_rovo-0" class="clip label" data-start="66.5" data-duration="21" data-track-index="3" style="z-index:36"><i></i><span>Rovo writes the state of play. You confirm what it saves.</span></div>
+    <div id="sp-s06_rovo-0" class="clip speed" data-start="72.3" data-duration="3.5" data-track-index="4" style="z-index:37">6x speed-up</div>
+    <div id="sp-s06_rovo-1" class="clip speed" data-start="75.8" data-duration="8.0" data-track-index="4" style="z-index:37">2x speed-up</div>
+    <div id="sp-s06_rovo-2" class="clip speed" data-start="83.8" data-duration="6.0" data-track-index="4" style="z-index:37">3x speed-up</div>
+    <div id="lb-s07_pass-0" class="clip label" data-start="91.1" data-duration="17.5" data-track-index="3" style="z-index:36"><i></i><span>Preview the page, then an exact list of what will change</span></div>
+    <div id="sp-s07_pass-0" class="clip speed" data-start="90.3" data-duration="5.71" data-track-index="4" style="z-index:37">3.5x speed-up</div>
+    <div id="sp-s07_pass-1" class="clip speed" data-start="96.01" data-duration="7.33" data-track-index="4" style="z-index:37">1.5x speed-up</div>
+    <div id="sp-s07_pass-2" class="clip speed" data-start="103.35" data-duration="2.25" data-track-index="4" style="z-index:37">4x speed-up</div>
+    <div id="sp-s07_pass-3" class="clip speed" data-start="105.6" data-duration="4.0" data-track-index="4" style="z-index:37">1.5x speed-up</div>
+    <div id="lb-s08_page-0" class="clip label" data-start="111.0" data-duration="5.0" data-track-index="3" style="z-index:36"><i></i><span>The Confluence handover page</span></div>
+    <div id="lb-s08_page-1" class="clip label" data-start="116.6" data-duration="5.0" data-track-index="3" style="z-index:36"><i></i><span>A comment on every handed-over issue</span></div>
+    <div id="sp-s08_page-0" class="clip speed" data-start="110.4" data-duration="6.0" data-track-index="4" style="z-index:37">2.5x speed-up</div>
+    <div id="lb-s09_sim-0" class="clip label" data-start="124.9" data-duration="14" data-track-index="3" style="z-index:36"><i></i><span>Demo button: fast-forwards the time away</span></div>
+    <div id="lb-s10_panel-0" class="clip label" data-start="140.4" data-duration="9" data-track-index="3" style="z-index:36"><i></i><span>Baton handover panel on the issue</span></div>
+    <div id="sp-s10_panel-0" class="clip speed" data-start="139.6" data-duration="7.0" data-track-index="4" style="z-index:37">2x speed-up</div>
+    <div id="lb-s11_ask-0" class="clip label" data-start="150.9" data-duration="12.8" data-track-index="3" style="z-index:36"><i></i><span>Ask Baton about this issue (the Rovo agent)</span></div>
+    <div id="sp-s11_ask-0" class="clip speed" data-start="153.18" data-duration="2.6" data-track-index="4" style="z-index:37">5x speed-up</div>
+    <div id="sp-s11_ask-1" class="clip speed" data-start="155.78" data-duration="8.0" data-track-index="4" style="z-index:37">2.5x speed-up</div>
+    <div id="lb-s12_letter-0" class="clip label" data-start="167.27" data-duration="17" data-track-index="3" style="z-index:36"><i></i><span>Welcome back: what is waiting on you comes first</span></div>
+    <div id="sp-s12_letter-0" class="clip speed" data-start="166.47" data-duration="18.18" data-track-index="4" style="z-index:37">2.2x speed-up</div>
+    <div id="lb-s13_catchup-0" class="clip label" data-start="185.94" data-duration="11" data-track-index="3" style="z-index:36"><i></i><span>Catch me up with Rovo</span></div>
+    <div id="sp-s13_catchup-0" class="clip speed" data-start="185.14" data-duration="3.33" data-track-index="4" style="z-index:37">1.5x speed-up</div>
+    <div id="sp-s13_catchup-1" class="clip speed" data-start="188.47" data-duration="2.33" data-track-index="4" style="z-index:37">3x speed-up</div>
+    <div id="sp-s13_catchup-2" class="clip speed" data-start="190.81" data-duration="6.29" data-track-index="4" style="z-index:37">3.5x speed-up</div>
+    <div id="lb-s14_takeback-0" class="clip label" data-start="198.41" data-duration="11.2" data-track-index="3" style="z-index:36"><i></i><span>Take my work back: a plan first, then one click</span></div>
+    <div id="lb-s14_takeback-1" class="clip label" data-start="210.11" data-duration="5.8" data-track-index="3" style="z-index:36"><i></i><span>The Confluence page now says Returned</span></div>
+    <div id="sp-s14_takeback-0" class="clip speed" data-start="197.61" data-duration="12.17" data-track-index="4" style="z-index:37">2.3x speed-up</div>
+    <div id="sp-s14_takeback-1" class="clip speed" data-start="209.78" data-duration="5.91" data-track-index="4" style="z-index:37">2.2x speed-up</div>
 
     <div id="title" data-composition-id="title" data-composition-src="compositions/title.html"
       data-start="13.4" data-duration="10.8" data-track-index="2" data-track-kind="graphics"
@@ -128,18 +139,18 @@
       data-start="216.48" data-duration="18.2" data-track-index="2" data-track-kind="graphics"
       data-width="1920" data-height="1080" style="z-index:40"></div>
     <div id="hood" data-composition-id="hood" data-composition-src="compositions/hood.html"
-      data-start="234.68" data-duration="15.6" data-track-index="2" data-track-kind="graphics"
+      data-start="234.68" data-duration="16.0" data-track-index="2" data-track-kind="graphics"
       data-width="1920" data-height="1080" style="z-index:40"></div>
     <div id="end" data-composition-id="end" data-composition-src="compositions/end.html"
-      data-start="250.28" data-duration="7.5" data-track-index="2" data-track-kind="graphics"
+      data-start="250.68" data-duration="7.5" data-track-index="2" data-track-kind="graphics"
       data-width="1920" data-height="1080" style="z-index:40"></div>
-      <audio id="mix" src="assets/mix.m4a" data-start="0" data-duration="257.78" data-volume="1"></audio>
+      <audio id="mix" src="assets/mix.m4a" data-start="0" data-duration="258.18" data-volume="1"></audio>
     </div>
     <script>
       window.__timelines = window.__timelines || {};
       const tl = gsap.timeline({ paused: true });
       tl.fromTo("#v-s01_list", {opacity:0}, {opacity:1, duration:0.3, ease:"power1.out"}, 0.0);
-      tl.fromTo("#zw-s01_list", {scale:1.0, transformOrigin:"30% 42%"}, {scale:1.14, transformOrigin:"30% 42%", duration:13.4, ease:"power1.inOut"}, 0.0);
+      tl.fromTo("#zw-s01_list", {scale:1.0, transformOrigin:"0% 20%"}, {scale:1.12, transformOrigin:"0% 20%", duration:13.4, ease:"power1.inOut"}, 0.0);
       tl.fromTo("#lb-s01_list-0", {opacity:0, y:14}, {opacity:1, y:0, duration:0.4, ease:"power2.out"}, 3.5);
       tl.to("#lb-s01_list-0", {opacity:0, duration:0.3}, 10.15);
       tl.fromTo("#v-s03_load", {opacity:0}, {opacity:1, duration:0.3, ease:"power1.out"}, 26.4);
@@ -178,8 +189,8 @@
       tl.to("#lb-s07_pass-0", {opacity:0, duration:0.3}, 108.25);
       tl.fromTo("#v-s08_page", {opacity:0}, {opacity:1, duration:0.3, ease:"power1.out"}, 110.4);
       tl.fromTo("#zw-s08_page", {scale:1.0, transformOrigin:"50% 40%"}, {scale:1.12, transformOrigin:"50% 45%", duration:5.8, ease:"power1.inOut"}, 110.4);
-      tl.fromTo("#zw-s08_page", {scale:1.12, transformOrigin:"50% 45%"}, {scale:1.3, transformOrigin:"5% 62%", duration:0.6, ease:"power1.inOut", immediateRender:false}, 116.2);
-      tl.fromTo("#zw-s08_page", {scale:1.3, transformOrigin:"5% 62%"}, {scale:1.35, transformOrigin:"5% 62%", duration:5.1, ease:"power1.inOut", immediateRender:false}, 116.8);
+      tl.fromTo("#zw-s08_page", {scale:1.12, transformOrigin:"50% 45%"}, {scale:1.3, transformOrigin:"0% 62%", duration:0.6, ease:"power1.inOut", immediateRender:false}, 116.2);
+      tl.fromTo("#zw-s08_page", {scale:1.3, transformOrigin:"0% 62%"}, {scale:1.35, transformOrigin:"0% 62%", duration:5.1, ease:"power1.inOut", immediateRender:false}, 116.8);
       tl.fromTo("#lb-s08_page-0", {opacity:0, y:14}, {opacity:1, y:0, duration:0.4, ease:"power2.out"}, 111.0);
       tl.to("#lb-s08_page-0", {opacity:0, duration:0.3}, 115.65);
       tl.fromTo("#lb-s08_page-1", {opacity:0, y:14}, {opacity:1, y:0, duration:0.4, ease:"power2.out"}, 116.6);
@@ -191,9 +202,9 @@
       tl.fromTo("#lb-s09_sim-0", {opacity:0, y:14}, {opacity:1, y:0, duration:0.4, ease:"power2.out"}, 124.9);
       tl.to("#lb-s09_sim-0", {opacity:0, duration:0.3}, 138.55);
       tl.fromTo("#v-s10_panel", {opacity:0}, {opacity:1, duration:0.3, ease:"power1.out"}, 139.6);
-      tl.fromTo("#zw-s10_panel", {scale:1.0, transformOrigin:"30% 55%"}, {scale:1.0, transformOrigin:"30% 55%", duration:4, ease:"power1.inOut"}, 139.6);
-      tl.fromTo("#zw-s10_panel", {scale:1.0, transformOrigin:"30% 55%"}, {scale:1.4, transformOrigin:"30% 60%", duration:3, ease:"power1.inOut", immediateRender:false}, 143.6);
-      tl.fromTo("#zw-s10_panel", {scale:1.4, transformOrigin:"30% 60%"}, {scale:1.4, transformOrigin:"30% 60%", duration:3.5, ease:"power1.inOut", immediateRender:false}, 146.6);
+      tl.fromTo("#zw-s10_panel", {scale:1.0, transformOrigin:"0% 55%"}, {scale:1.0, transformOrigin:"0% 55%", duration:4, ease:"power1.inOut"}, 139.6);
+      tl.fromTo("#zw-s10_panel", {scale:1.0, transformOrigin:"0% 55%"}, {scale:1.4, transformOrigin:"0% 60%", duration:3, ease:"power1.inOut", immediateRender:false}, 143.6);
+      tl.fromTo("#zw-s10_panel", {scale:1.4, transformOrigin:"0% 60%"}, {scale:1.4, transformOrigin:"0% 60%", duration:3.5, ease:"power1.inOut", immediateRender:false}, 146.6);
       tl.fromTo("#lb-s10_panel-0", {opacity:0, y:14}, {opacity:1, y:0, duration:0.4, ease:"power2.out"}, 140.4);
       tl.to("#lb-s10_panel-0", {opacity:0, duration:0.3}, 149.05);
       tl.fromTo("#v-s11_ask", {opacity:0}, {opacity:1, duration:0.3, ease:"power1.out"}, 150.1);

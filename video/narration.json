@@ -14,6 +14,6 @@
   {"id": "n13", "text": "Catch me up with Rovo gives the same recap in chat, starting with what is waiting on me. It is the letter most of us would like waiting for us after time away."},
   {"id": "n14", "text": "Take my work back shows a plan first. What Baton assigned to the cover returns to me. Anything someone moved on stays where it is. Then the handover closes, and the page says Returned."},
   {"id": "n15", "text": "Baton also exposes read-only tools over MCP. Here an outside client connects, lists the six tools, and asks about an issue. The answer comes from Jira, as me. An open source skill file tells any agent when to call each tool."},
-  {"id": "n16", "text": "Under the hood, Baton is a Forge app. The gathering is deterministic, with two hundred and sixty-eight unit tests. Rovo does the writing, through an agent with actions and a reusable skill. And your data stays inside Atlassian."},
+  {"id": "n16", "text": "Under the hood, Baton is a Forge app. The gathering is deterministic, with three hundred and three unit tests. Rovo does the writing, through an agent with actions and a reusable skill. And your data stays inside Atlassian."},
   {"id": "n17", "text": "Baton. Out-of-office apps reassign your tickets. Baton hands over your work."}
 ]

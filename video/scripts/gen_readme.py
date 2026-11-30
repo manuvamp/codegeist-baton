@@ -44,7 +44,8 @@ install of Baton on the demo site (Jira, Confluence, Rovo), captured from a real
   Long lines are clipped by the terminal window; the text is verbatim (`capture/mcp-run.txt`, authorisation URL removed).
 - The title, chapter, terminal frame, under-the-hood and end cards, and the lower-third labels, are HyperFrames graphics; the "Baton" mark in them is drawn for the
   video (the app has no icon file in the repo).
-- Test count: the narration says 268 unit tests (the README figure), not 300.
+- Layout: the footage plays in a 1920x964 window (source cropped to 1280x642, bottom 62 px dropped); captions and the speed-up tags sit in a solid band below it, so they never cover the UI. A soft white fade on the window edges keeps zooms and pans from leaving half-cut words at the edge, and a white patch hides the Jira page title "Baton" at the top-left of the source on the plain Baton page scenes.
+- Test count: the narration and the under-the-hood card say 303 unit tests (`npx vitest run`: 303 passed, 17 files, 2026-11-30).
 
 ## Narration
 

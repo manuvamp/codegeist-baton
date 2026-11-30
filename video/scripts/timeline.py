@@ -28,7 +28,7 @@ ORDER = [
     ("s13_catchup", "shot",     None, "n13", 0.8),
     ("s14_takeback","shot",     None, "n14", 1.5),
     ("terminal",    "card",     18.2, "n15", 0.6),
-    ("hood",        "card",     15.6, "n16", 0.5),
+    ("hood",        "card",     16.0, "n16", 0.5),
     ("end",         "card",      7.5, "n17", 0.6),
 ]
 

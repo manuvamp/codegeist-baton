@@ -1,6 +1,6 @@
 # Baton demo video
 
-`renders/baton-demo.mp4` (git-ignored): 1920x1080, 30 fps, H.264 + AAC, **4:17.8** (257.8 s). Every screen is the live, production
+`renders/baton-demo.mp4` (git-ignored): 1920x1080, 30 fps, H.264 + AAC, **4:18.2** (258.2 s). Every screen is the live, production
 install of Baton on the demo site (Jira, Confluence, Rovo), captured from a real browser session on 2026-11-30. No mockups.
 
 ## What is real and what is edited
@@ -14,7 +14,8 @@ install of Baton on the demo site (Jira, Confluence, Rovo), captured from a real
   Long lines are clipped by the terminal window; the text is verbatim (`capture/mcp-run.txt`, authorisation URL removed).
 - The title, chapter, terminal frame, under-the-hood and end cards, and the lower-third labels, are HyperFrames graphics; the "Baton" mark in them is drawn for the
   video (the app has no icon file in the repo).
-- Test count: the narration says 268 unit tests (the README figure), not 300.
+- Layout: the footage plays in a 1920x964 window (source cropped to 1280x642, bottom 62 px dropped); captions and the speed-up tags sit in a solid band below it, so they never cover the UI. A soft white fade on the window edges keeps zooms and pans from leaving half-cut words at the edge, and a white patch hides the Jira page title "Baton" at the top-left of the source on the plain Baton page scenes.
+- Test count: the narration and the under-the-hood card say 303 unit tests (`npx vitest run`: 303 passed, 17 files, 2026-11-30).
 
 ## Narration
 
@@ -52,7 +53,7 @@ The mix (`scripts/build_audio.py`) ducks the music under the voice with a sidech
 
 15. Baton also exposes read-only tools over MCP. Here an outside client connects, lists the six tools, and asks about an issue. The answer comes from Jira, as me. An open source skill file tells any agent when to call each tool.
 
-16. Under the hood, Baton is a Forge app. The gathering is deterministic, with two hundred and sixty-eight unit tests. Rovo does the writing, through an agent with actions and a reusable skill. And your data stays inside Atlassian.
+16. Under the hood, Baton is a Forge app. The gathering is deterministic, with three hundred and three unit tests. Rovo does the writing, through an agent with actions and a reusable skill. And your data stays inside Atlassian.
 
 17. Baton. Out-of-office apps reassign your tickets. Baton hands over your work.
 
@@ -78,8 +79,8 @@ The mix (`scripts/build_audio.py`) ducks the music under the voice with a sidech
 | 3:05.1 | 12.5 s | Catch me up with Rovo |
 | 3:17.6 | 18.9 s | Take my work back, page says Returned |
 | 3:36.5 | 18.2 s | MCP: outside client lists and calls the tools |
-| 3:54.7 | 15.6 s | Under the hood |
-| 4:10.3 | 7.5 s | End card |
+| 3:54.7 | 16.0 s | Under the hood |
+| 4:10.7 | 7.5 s | End card |
 
 ## Rebuild
 
